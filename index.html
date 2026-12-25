@@ -5,17 +5,32 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#edf3ee">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://apis.bemfa.com https://geocoding-api.open-meteo.com https://api.open-meteo.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>房间温控 · ESP32</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; img-src 'self'; connect-src https://apis.bemfa.com https://geocoding-api.open-meteo.com https://api.open-meteo.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="房间温控">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/icon-32.png">
+<title>房间温控</title>
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:#edf3ee;color:#153f37;font:15px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:480px;margin:auto;padding:20px 18px calc(24px + env(safe-area-inset-bottom))}
+body{padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+main{--inset:18px;max-width:480px;margin:auto;padding:calc(14px + env(safe-area-inset-top,0px)) var(--inset) calc(24px + env(safe-area-inset-bottom,0px))}
 header,.row,.dial,.tools{display:flex;align-items:center;justify-content:space-between;gap:10px}
 header{margin:0 2px 18px;font-weight:700;font-size:18px;letter-spacing:.4px}
 .brand{display:flex;align-items:center;gap:9px}
-.logo{width:34px;height:34px;background:#136552;border-radius:12px;padding:6px;color:#fff}
+.logo{border-radius:24%}
+#install{display:flex;align-items:center;justify-content:center;gap:5px;color:#126854;min-width:44px}
+#installHelp{text-align:center;padding:26px}
+#installHelp h2{font-size:21px;margin:10px 0}
+#installHelp ol{text-align:left;padding-left:1.6em;margin:18px 0}
+#installHelp li{margin:8px 0}
+#installHelp li::marker{color:#126854;font-weight:700}
+#installHelp .primary{margin-top:18px}
 svg{vertical-align:middle}
 h1,h2,p{margin:0}
 h1{font-size:25px;letter-spacing:-.5px}
@@ -113,8 +128,8 @@ footer{margin:14px 4px;font-size:12px;color:#587269}
 #topics button{padding:8px 12px}
 #topics select{max-width:100%}
 #extras{margin:12px 0 0}
-#locations{border:0;border-radius:24px;color:inherit;padding:20px;width:min(94vw,436px);max-height:88dvh;overflow:auto;overscroll-behavior:contain}
-#locations::backdrop{background:#04292077}
+dialog{border:0;border-radius:24px;color:inherit;padding:20px;width:min(94vw,436px);max-height:88dvh;overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#04292077}
 #locations form{margin:12px 0 6px}
 #locations button{flex-shrink:0}
 #locations input{margin:0;flex:1}
@@ -128,18 +143,54 @@ footer{margin:14px 4px;font-size:12px;color:#587269}
 #searchMsg{font-size:14px}
 #searchMsg:empty{display:none}
 a{color:inherit;text-underline-offset:2px}
-@media(max-width:350px){main{padding:14px 12px}section{padding:16px}.art svg{height:116px}.reading{gap:3px}#humidity{font-size:12px}}
+@media(max-width:350px){main{--inset:12px}section{padding:16px}.art svg{height:116px}.reading{gap:3px}#humidity{font-size:12px}header{gap:5px}}
+.app{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+.app.connected body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;padding-inline:0}
+.app.connected main{width:100%;flex:1;overflow-y:auto;overscroll-behavior-y:contain;scroll-padding-block:12px;
+  padding:calc(9px + env(safe-area-inset-top,0px)) max(var(--inset),env(safe-area-inset-right,0px)) 12px max(var(--inset),env(safe-area-inset-left,0px))}
+.app header{margin-bottom:10px}
+.app #panel section{margin:10px 0}
+.app #overview{padding:6px 17px 12px}
+.app .reading{margin-bottom:2px}
+.app #deviceWeather{margin-top:7px;padding-top:7px}
+.app #address{padding:9px 16px}
+.app #controls{padding:12px 16px 16px}
+.app .dial{margin:0 0 8px}
+.app #autoNote{margin-top:7px}
+.app .tools{margin:10px 0}
+.app #status:after{content:"›";font-size:18px}
+.app #status{min-height:44px}
+.app footer{text-align:center;margin:12px 0 0}
+.app #equipment[hidden]+footer #summary{display:none}
+.app body>#feedback{flex:none;text-align:center;margin:0;background:#fafffb;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px))}
+.app #setupTitle{font-size:23px}
+.app.connected #setup .art{display:none}
+.app.connected #setup{padding-top:16px}
+#appBar{flex:none;padding:4px env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+  background:#fafffb;border-top:1px solid #1244371a}
+#appBar>div{display:flex;max-width:480px;margin:auto}
+#appBar button{flex:1;display:grid;place-content:center;justify-items:center;gap:3px;font-size:12px;line-height:16px;color:#587169;background:transparent;padding:0;min-height:58px}
+#appBar button[aria-current]{color:#066852;font-weight:750}
+#appBar svg{display:block;width:54px;height:29px;padding:3px 0;border-radius:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#appBar button[aria-current] svg{background:#d6efe1;stroke-width:2.1}
+@media(max-height:480px) and (orientation:landscape){#appBar button{display:flex;align-items:center;min-height:44px}}
 </style>
 </head>
 <body>
 <main>
 <header>
   <div class="brand">
-    <svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h9a3 3 0 1 0-3-3M3 12h15a3 3 0 1 0-3-3M3 16h9a3 3 0 1 1-3 3"/></svg>
+    <img class="logo" src="./icons/apple-touch-icon.png" alt="" width="34" height="34">
     房间温控
   </div>
-  <button class="plain" id="settings" hidden>连接设置</button>
-  <button class="plain" id="cancel" hidden>返回</button>
+  <div class="row">
+    <button class="plain" id="install" aria-label="如何添加到主屏幕" aria-haspopup="dialog" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14V2m-4 4 4-4 4 4M7 10H4v11h16V10h-3"/></svg>
+      <span id="installLabel">添加到主屏幕</span>
+    </button>
+    <button class="plain" id="settings" hidden>连接设置</button>
+    <button class="plain" id="cancel" hidden>返回</button>
+  </div>
 </header>
 
 <section id="setup">
@@ -183,7 +234,7 @@ a{color:inherit;text-underline-offset:2px}
         <label>温湿度（可选）<input id="sensorTopic" value="room004" spellcheck="false" autocapitalize="none"></label>
       </div>
     </details>
-    <label class="remember"><input id="remember" type="checkbox" checked>在此浏览器记住密钥、主题和手动地点</label>
+    <label class="remember"><input id="remember" type="checkbox" checked>在本机记住密钥、主题和手动地点</label>
     <p>仅限可信的私人设备。密钥以明文保存在本地，同源页面也能读取。查询状态和发送指令时，密钥通过 HTTPS 发往巴法云。</p>
     <div id="setupMsg" role="alert" class="error"></div>
     <button id="connect" class="primary" style="margin-top:15px">验证并连接</button>
@@ -214,7 +265,7 @@ a{color:inherit;text-underline-offset:2px}
     <span id="outside" aria-label="室外气温">--°C</span>
     <button id="editAddress" aria-label="修改天气地址">修改</button>
   </section>
-  <section>
+  <section id="controls">
     <div class="row"><h2>目标室温</h2><button id="apply" disabled>发送新目标</button></div>
     <div class="dial">
       <button id="minus" aria-label="降低半度">−</button>
@@ -246,8 +297,37 @@ a{color:inherit;text-underline-offset:2px}
     </details>
     <p id="topicsNotice" role="status"></p>
   </section>
-  <footer><div id="summary"></div>红外状态为已下发指令，无法确认空调收码。关网页不会停止控温。<br>地名与气温来自 <a rel="noopener noreferrer" href="https://open-meteo.com/" target="_blank">Open-Meteo</a> 和 <a rel="noopener noreferrer" href="https://www.geonames.org/" target="_blank">GeoNames</a>。</footer>
+  <footer><div id="summary"></div>红外仅显示已发指令，退出页面不会停止控温。<br>地名与气温来自 <a rel="noopener noreferrer" href="https://open-meteo.com/" target="_blank">Open-Meteo</a> 和 <a rel="noopener noreferrer" href="https://www.geonames.org/" target="_blank">GeoNames</a>。</footer>
 </div>
+<noscript>请开启 JavaScript 以连接温控器。</noscript>
+</main>
+<nav id="appBar" aria-label="主导航" hidden>
+  <div>
+    <button id="controlTab" aria-controls="controls">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13.5V5a3 3 0 1 1 6 0v8.5a5 5 0 1 1-6 0ZM12 10v7m6-12h2m-2 4h1"/><circle cx="12" cy="17.5" r="1.5" fill="currentColor"/></svg>
+      控温
+    </button>
+    <button id="deviceTab" aria-controls="equipment">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="11" rx="3"/><path d="M6 12h12m-2-4h2M8 18l-1 2m5-2v3m4-3 1 2"/></svg>
+      设备
+    </button>
+    <button id="settingsTab" aria-controls="setup">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3m4 0h11M3 12h11m4 0h3M3 18h4m4 0h10"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>
+      设置
+    </button>
+  </div>
+</nav>
+<dialog id="installHelp" aria-labelledby="installTitle">
+  <img class="logo" src="./icons/apple-touch-icon.png" width="70" height="70" alt="">
+  <h2 id="installTitle">把房间温控放到主屏幕</h2>
+  <ol>
+    <li>用 Safari 打开本页，轻点浏览器的<b>共享</b>按钮。</li>
+    <li>选择<b>添加到主屏幕</b>。若有<b>作为网页 App 打开</b>，请开启它。</li>
+    <li>轻点<b>添加</b>，从主屏幕的新图标打开。</li>
+  </ol>
+  <p>主屏幕 App 单独保存设置。建议先添加，再从新图标打开并输入巴法云私钥。</p>
+  <button id="closeInstall" class="primary">知道了</button>
+</dialog>
 <dialog id="locations" aria-labelledby="dialogTitle">
   <div class="row">
     <h2 id="dialogTitle">修改天气地址</h2>
@@ -266,11 +346,14 @@ a{color:inherit;text-underline-offset:2px}
   <button id="useGps" class="primary">使用手机当前位置</button>
   <p id="locationNote">选址只更新本页气温，不会操作空调。点击主页面的控温按钮后才会发送坐标。搜索词将发给天气服务，请勿输入门牌或密钥。</p>
 </dialog>
-<noscript>请开启 JavaScript 以连接温控器。</noscript>
-</main>
 <script>
 "use strict";
 const el = id => document.getElementById(id);
+const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+document.documentElement.classList.toggle("app",standalone);
+el("install").hidden = standalone || !("standalone" in navigator || /iPhone|iPad|iPod/.test(navigator.userAgent));
+el("install").onclick = ()=>el("installHelp").showModal();
+el("closeInstall").onclick = ()=>el("installHelp").close();
 const storageKey = "esp32.climate.bemfa.v1";
 const endpoint = "https://apis.bemfa.com/va/";
 const phaseNames = {
@@ -317,7 +400,8 @@ function controls() {
   el("editAddress").disabled = sending || locating;
   el("query").disabled = el("useGps").disabled = locating;
   el("stop").disabled = sending;
-  el("settings").disabled = sending;
+  el("settings").disabled = el("settingsTab").disabled = sending;
+  el("deviceTab").disabled = locating;
   for (const button of document.querySelectorAll("[data-mode]")) button.disabled = sending || locating;
   const active = lastState?.thermostat?.closed_loop;
   const source = config?.place ? "按此地址" : "定位并";
@@ -338,7 +422,36 @@ function adjust(amount) {
   dirty = target !== lastState?.thermostat?.target_c;
   controls();
 }
-function changeView(setup) {
+// 控温与设备共用状态和轮询，切换时保留尚未发送的目标温度。
+function selectTab(tab) {
+  el("address").hidden = el("controls").hidden = tab !== "controlTab";
+  el("equipment").hidden = tab !== "deviceTab";
+  for (const item of el("appBar").querySelectorAll("button")) {
+    if (item.id === tab) item.setAttribute("aria-current","page");
+    else item.removeAttribute("aria-current");
+  }
+  document.querySelector("main").scrollTop = 0;
+  window.scrollTo(0,0);
+}
+function openPanel(tab) {
+  if (el("panel").hidden) {
+    changeView(false,tab);
+    refresh();
+  } else selectTab(tab);
+}
+if (standalone) {
+  el("appBar").before(el("feedback"));
+  el("controlTab").onclick = ()=>openPanel("controlTab");
+  el("deviceTab").onclick = ()=>openPanel("deviceTab");
+  el("settingsTab").onclick = ()=>{if (el("setup").hidden) changeView(true)};
+  el("status").onclick = event=>{
+    event.preventDefault();
+    if (locating) return;
+    selectTab("deviceTab");
+    el("equipment").focus();
+  };
+}
+function changeView(setup,tab="controlTab") {
   ++epoch;
   setupJob?.abort();
   setupJob = null;
@@ -348,6 +461,7 @@ function changeView(setup) {
   setupBusy(false);
   fixId++;
   locating = false;
+  el("deviceTab").disabled = false;
   clearTimeout(timer);
   reading?.abort();
   reading = null;
@@ -358,8 +472,16 @@ function changeView(setup) {
   display("reveal","显示");
   el("setup").hidden = !setup;
   el("panel").hidden = setup;
-  el("settings").hidden = setup;
-  el("cancel").hidden = el("forget").hidden = !setup || !config;
+  el("settings").hidden = setup || standalone;
+  el("cancel").hidden = !setup || !config || standalone;
+  el("forget").hidden = !setup || !config;
+  el("installLabel").hidden = !!config;
+  if (standalone) {
+    document.documentElement.classList.toggle("connected",!!config);
+    el("appBar").hidden = !config;
+    el("feedback").hidden = setup;
+    selectTab(setup ? "settingsTab" : tab);
+  }
   el("connect").disabled = false;
   display("setupMsg","");
   if (setup) {
@@ -794,7 +916,7 @@ el("reveal").onclick = () => {
 el("settings").onclick = () => changeView(true);
 el("cancel").onclick = () => {changeView(false); refresh()};
 el("forget").onclick = () => {
-  if (!confirm("清除当前浏览器的密钥、主题和天气地点？这不会关闭空调。")) return;
+  if (!confirm("清除本机保存的密钥、主题和天气地点？这不会关闭空调。")) return;
   let failed = false;
   try {localStorage.removeItem(storageKey)} catch {failed = true}
   config = null;
