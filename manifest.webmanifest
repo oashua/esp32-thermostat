@@ -4,12 +4,13 @@
   "short_name": "房间温控",
   "description": "查看室内温湿度和远程设备，按目标室温与当地天气控制空调。",
   "lang": "zh-CN",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/esp32-thermostat/thermostat.html",
+  "scope": "/esp32-thermostat/",
   "display": "standalone",
   "background_color": "#edf3ee",
   "theme_color": "#edf3ee",
   "icons": [
+    { "src": "./apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
     { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }

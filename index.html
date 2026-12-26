@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#edf3ee">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; img-src 'self'; connect-src https://apis.bemfa.com https://geocoding-api.open-meteo.com https://api.open-meteo.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<meta name="mobile-web-app-capable" content="yes">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; img-src 'self'; connect-src 'self' https://apis.bemfa.com https://geocoding-api.open-meteo.com https://api.open-meteo.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="房间温控">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="./manifest.webmanifest">
-<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="thermostat.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/icon-32.png">
 <title>房间温控</title>
 <style>
@@ -24,8 +25,12 @@ header,.row,.dial,.tools{display:flex;align-items:center;justify-content:space-b
 header{margin:0 2px 18px;font-weight:700;font-size:18px;letter-spacing:.4px}
 .brand{display:flex;align-items:center;gap:9px}
 .logo{border-radius:24%}
-#install{display:flex;align-items:center;justify-content:center;gap:5px;color:#126854;min-width:44px}
-#installHelp{text-align:center;padding:26px}
+#install{color:#126854;min-width:44px}
+#installHelp{text-align:center;padding:22px}
+#installState,#appMode{color:#126854;background:#e0f2e8;padding:6px 10px;border-radius:12px;font-size:13px}
+#installState.error{color:#923617;background:#fbede6}
+#installEntry{display:block;color:#126854;font-weight:650;padding:10px 0}
+@media(max-width:350px){header .row{gap:2px}header .plain{font-size:13px}}
 #installHelp h2{font-size:21px;margin:10px 0}
 #installHelp ol{text-align:left;padding-left:1.6em;margin:18px 0}
 #installHelp li{margin:8px 0}
@@ -180,14 +185,12 @@ a{color:inherit;text-underline-offset:2px}
 <main>
 <header>
   <div class="brand">
-    <img class="logo" src="./icons/apple-touch-icon.png" alt="" width="34" height="34">
+    <img class="logo" src="apple-touch-icon.png" alt="" width="34" height="34">
     房间温控
   </div>
   <div class="row">
-    <button class="plain" id="install" aria-label="如何添加到主屏幕" aria-haspopup="dialog" hidden>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14V2m-4 4 4-4 4 4M7 10H4v11h16V10h-3"/></svg>
-      <span id="installLabel">添加到主屏幕</span>
-    </button>
+    <span id="appMode" hidden>独立窗口</span>
+    <button class="plain" id="install" aria-haspopup="dialog" hidden>安装检查</button>
     <button class="plain" id="settings" hidden>连接设置</button>
     <button class="plain" id="cancel" hidden>返回</button>
   </div>
@@ -318,14 +321,16 @@ a{color:inherit;text-underline-offset:2px}
   </div>
 </nav>
 <dialog id="installHelp" aria-labelledby="installTitle">
-  <img class="logo" src="./icons/apple-touch-icon.png" width="70" height="70" alt="">
-  <h2 id="installTitle">把房间温控放到主屏幕</h2>
+  <img class="logo" src="apple-touch-icon.png" width="64" height="64" alt="温控图标">
+  <h2 id="installTitle">当前在浏览器中</h2>
+  <p id="installState" role="status"></p>
+  <a id="installEntry" href="thermostat.html" hidden>打开主屏幕安装页</a>
   <ol>
-    <li>用 Safari 打开本页，轻点浏览器的<b>共享</b>按钮。</li>
-    <li>选择<b>添加到主屏幕</b>。若有<b>作为网页 App 打开</b>，请开启它。</li>
-    <li>轻点<b>添加</b>，从主屏幕的新图标打开。</li>
+    <li>用 iPhone 自带的 <b>Safari</b> 打开安装页，轻点浏览器的<b>共享</b>按钮。</li>
+    <li>选择<b>添加到主屏幕</b>，核对上方的绿色图标。若有<b>作为网页 App 打开</b>，请开启它。</li>
+    <li>轻点<b>添加</b>，从新图标启动。右上角应显示<b>独立窗口</b>。</li>
   </ol>
-  <p>主屏幕 App 单独保存设置。建议先添加，再从新图标打开并输入巴法云私钥。</p>
+  <p>若仍显示“安装检查”，说明这次打开的是浏览器页面。无需清除 Safari 数据。</p>
   <button id="closeInstall" class="primary">知道了</button>
 </dialog>
 <dialog id="locations" aria-labelledby="dialogTitle">
@@ -351,8 +356,43 @@ a{color:inherit;text-underline-offset:2px}
 const el = id => document.getElementById(id);
 const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 document.documentElement.classList.toggle("app",standalone);
-el("install").hidden = standalone || !("standalone" in navigator || /iPhone|iPad|iPod/.test(navigator.userAgent));
-el("install").onclick = ()=>el("installHelp").showModal();
+el("appMode").hidden = !standalone;
+el("install").hidden = standalone || !("standalone" in navigator || /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1));
+// 只检查当前设备能否读取公开资源。Safari 的系统添加面板不向网页提供安装结果。
+el("install").onclick = async ()=>{
+  const entry = el("installEntry").href;
+  el("installEntry").hidden = location.href === entry;
+  el("installHelp").showModal();
+  const state = el("installState");
+  state.classList.remove("error");
+  state.textContent = "正在检查图标和启动清单…";
+  const job = new AbortController();
+  const timeout = setTimeout(()=>job.abort(),8000);
+  const closeCheck = ()=>job.abort();
+  el("installHelp").onclose = closeCheck;
+  const options = {credentials:"omit",cache:"no-store",redirect:"error",signal:job.signal};
+  const iconUrl = document.querySelector('link[rel="apple-touch-icon"]').href;
+  const manifestUrl = document.querySelector('link[rel="manifest"]').href;
+  const [icon,manifest] = await Promise.allSettled([
+    fetch(iconUrl,options).then(async r=>{
+      const img = el("installHelp").querySelector("img");
+      await img.decode();
+      return r.ok && r.headers.get("content-type")?.startsWith("image/png") &&
+        img.src===iconUrl && img.naturalWidth===180 && img.naturalHeight===180;
+    }),
+    fetch(manifestUrl,options).then(async r=>{
+      const m = await r.json();
+      return r.ok && m.display==="standalone" && new URL(m.start_url,manifestUrl).href===entry &&
+        entry.startsWith(new URL(m.scope,manifestUrl).href) &&
+        m.icons.some(item=>new URL(item.src,manifestUrl).href===iconUrl);
+    })
+  ]);
+  clearTimeout(timeout);
+  if (!el("installHelp").open || el("installHelp").onclose !== closeCheck) return;
+  state.classList.toggle("error",!icon.value || !manifest.value);
+  state.textContent = (icon.value ? "图标可读" : "图标读取失败")+" · "+
+    (manifest.value ? "启动清单可读" : "启动清单异常");
+};
 el("closeInstall").onclick = ()=>el("installHelp").close();
 const storageKey = "esp32.climate.bemfa.v1";
 const endpoint = "https://apis.bemfa.com/va/";
@@ -475,7 +515,6 @@ function changeView(setup,tab="controlTab") {
   el("settings").hidden = setup || standalone;
   el("cancel").hidden = !setup || !config || standalone;
   el("forget").hidden = !setup || !config;
-  el("installLabel").hidden = !!config;
   if (standalone) {
     document.documentElement.classList.toggle("connected",!!config);
     el("appBar").hidden = !config;

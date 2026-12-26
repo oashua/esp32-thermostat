@@ -1,0 +1,1256 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#edf3ee">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; img-src 'self'; connect-src 'self' https://apis.bemfa.com https://geocoding-api.open-meteo.com https://api.open-meteo.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="房间温控">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="thermostat.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/icon-32.png">
+<title>房间温控</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#edf3ee;color:#153f37;font:15px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+body{padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+main{--inset:18px;max-width:480px;margin:auto;padding:calc(14px + env(safe-area-inset-top,0px)) var(--inset) calc(24px + env(safe-area-inset-bottom,0px))}
+header,.row,.dial,.tools{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin:0 2px 18px;font-weight:700;font-size:18px;letter-spacing:.4px}
+.brand{display:flex;align-items:center;gap:9px}
+.logo{border-radius:24%}
+#install{color:#126854;min-width:44px}
+#installHelp{text-align:center;padding:22px}
+#installState,#appMode{color:#126854;background:#e0f2e8;padding:6px 10px;border-radius:12px;font-size:13px}
+#installState.error{color:#923617;background:#fbede6}
+#installEntry{display:block;color:#126854;font-weight:650;padding:10px 0}
+@media(max-width:350px){header .row{gap:2px}header .plain{font-size:13px}}
+#installHelp h2{font-size:21px;margin:10px 0}
+#installHelp ol{text-align:left;padding-left:1.6em;margin:18px 0}
+#installHelp li{margin:8px 0}
+#installHelp li::marker{color:#126854;font-weight:700}
+#installHelp .primary{margin-top:18px}
+svg{vertical-align:middle}
+h1,h2,p{margin:0}
+h1{font-size:25px;letter-spacing:-.5px}
+h2{font-size:16px}
+p,.note,small{color:#536f65;font-size:13px}
+section{margin:12px 0;padding:19px;background:#fff;border-radius:23px;box-shadow:0 6px 16px #1f433105}
+button,input,select{font:inherit;color:inherit;border:0;min-width:0}
+button{font-weight:650;background:#e6f1ea;cursor:pointer;touch-action:manipulation;border-radius:14px;min-height:44px;padding:10px 13px}
+button:active:not(:disabled){transform:scale(.98)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #d8954d;outline-offset:3px}
+.primary{width:100%;color:#fff;background:#126854;padding:14px}
+.primary svg{margin-right:7px}
+.plain{padding:5px;background:transparent;font-size:14px}
+.icon{display:grid;place-items:center;padding:0;width:42px;min-height:42px;border-radius:50%;background:#fff}
+.danger{background:#fbede6;color:#923617}
+#setup{padding:0 22px 22px;overflow:hidden}
+.art{background:#d3e9dd;margin:0 -22px 18px;display:flex;justify-content:center}
+.art svg{max-width:100%;height:136px}
+#intro{margin:6px 0 19px}
+label,summary{display:block;font-size:14px;font-weight:600}
+summary{display:list-item;cursor:pointer;line-height:36px}
+details{margin:12px 0}
+details .row{align-items:flex-start}
+details label{width:50%}
+input,select{display:block;border:1px solid #ccdbd1;background:#f8faf8;border-radius:12px;padding:12px;width:100%;font-size:16px;margin-top:6px}
+select{padding:10px 8px}
+.secret{position:relative}
+.secret input{padding-right:57px}
+.secret button{position:absolute;right:8px;top:3px}
+.remember{display:flex;align-items:center;gap:8px;font-weight:500;margin:8px 0}
+[type=checkbox]{accent-color:#126854;width:18px;height:18px;margin:0}
+#setupMsg{margin:10px 0;font-size:14px}
+#forget{width:100%;margin-top:10px}
+#overview{background:#104f44;color:#f6fbf6;padding:14px 19px 17px}
+#overview small,#overview p{color:#d1e5da}
+#overview .icon{background:#ffffff19}
+#overview .row{gap:6px}
+#status{display:inline-flex;align-items:center;gap:7px;font-size:13px;text-decoration:none;min-height:40px}
+#status:after{content:"⌄";margin-top:-4px}
+#status:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#dfc78a}
+#status[data-state=live]:before{background:#b9f594}
+#status[data-state=off]:before{background:#ffa38b}
+.reading{display:flex;align-items:baseline;gap:4px;line-height:1.2;margin:0 0 8px}
+#temp{font-size:clamp(50px,14vw,68px);font-weight:520;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+.reading sup{font-size:22px}
+#humidity{font-size:14px;color:#e1f2e7}
+#inside{margin-left:auto;text-align:right}
+#inside small{display:block}
+#phase{font-size:18px;font-weight:650;overflow-wrap:anywhere}
+.line{border-top:1px solid #ffffff30;margin-top:14px;padding-top:12px}
+#weather,#device{margin-top:4px;overflow-wrap:anywhere}
+#refresh:disabled svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#notice,#feedback{font-size:14px;margin:8px 5px;overflow-wrap:anywhere}
+.error,#notice{color:#9b3514}
+#feedback:empty,#notice:empty,#setupMsg:empty{display:none}
+.dial{margin:10px 0 14px}
+.dial button{width:48px;height:48px;padding:0;font:28px/1 system-ui;border-radius:50%}
+output{font:550 clamp(43px,12vw,58px)/1.35 system-ui;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+output sup{font-size:21px;vertical-align:top;line-height:2.2;margin-left:4px;letter-spacing:0}
+#apply{font-size:14px;padding:8px 12px}
+#autoNote{text-align:center;margin-top:10px}
+.tools{margin:12px 0;gap:8px}
+.tools button{flex:1;padding:11px 4px}
+#stop{width:100%;font-size:16px;min-height:48px}
+footer{margin:14px 4px;font-size:12px;color:#587269}
+#fallback{padding:14px}
+#fallback input{font:14px monospace}
+#fallback button{width:100%;margin-top:7px}
+#address{padding:13px 18px;display:flex;gap:12px;align-items:center}
+#address>div{flex:1;min-width:0}
+#placeName{overflow-wrap:anywhere;font-size:16px;font-weight:650}
+#outside{font-size:21px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+#editAddress{flex-shrink:0}
+#weatherStamp{margin-top:2px;font-size:12px}
+#deviceWeather[hidden]{display:none}
+#deviceWeather{flex-wrap:wrap;margin-top:10px;padding-top:10px}
+#deviceWeather small{margin:0}
+.muted{color:#536f65;font-size:13px}
+#equipment{padding:14px 18px}
+#equipment .row{flex-wrap:wrap}
+#equipment small{font-size:12px}
+.topicRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #e4ebe6}
+.topicRow:last-child{border-bottom:none;padding-bottom:0}
+.topicRow div{min-width:0;overflow-wrap:anywhere}
+.topicRow strong{font-size:14px}
+.topicRow small{display:block}
+.badge{flex-shrink:0;display:inline-block;border-radius:9px;background:#f0f2f0;color:#53645f;padding:4px 8px;font-size:12px}
+.badge.ok{background:#ddf3e6;color:#12674c}
+.badge.warn{background:#fff0de;color:#8f481c}
+#topics label{margin:8px 0;display:block;width:auto}
+#topics .row{align-items:center}
+#topics .row label{flex:1}
+#topics button{padding:8px 12px}
+#topics select{max-width:100%}
+#extras{margin:12px 0 0}
+dialog{border:0;border-radius:24px;color:inherit;padding:20px;width:min(94vw,436px);max-height:88dvh;overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#04292077}
+#locations form{margin:12px 0 6px}
+#locations button{flex-shrink:0}
+#locations input{margin:0;flex:1}
+#locations .row+small{display:block;margin:6px 0}
+#locations .primary{margin-top:14px}
+#locations p{margin:10px 0}
+#results{max-height:36dvh;overflow:auto;overscroll-behavior:contain}
+#results button{display:block;width:100%;text-align:left;background:#f0f6f1;margin-top:6px;font-size:15px;overflow-wrap:anywhere}
+#results small{display:block;font-weight:400}
+#locationNote{font-size:12px}
+#searchMsg{font-size:14px}
+#searchMsg:empty{display:none}
+a{color:inherit;text-underline-offset:2px}
+@media(max-width:350px){main{--inset:12px}section{padding:16px}.art svg{height:116px}.reading{gap:3px}#humidity{font-size:12px}header{gap:5px}}
+.app{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+.app.connected body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;padding-inline:0}
+.app.connected main{width:100%;flex:1;overflow-y:auto;overscroll-behavior-y:contain;scroll-padding-block:12px;
+  padding:calc(9px + env(safe-area-inset-top,0px)) max(var(--inset),env(safe-area-inset-right,0px)) 12px max(var(--inset),env(safe-area-inset-left,0px))}
+.app header{margin-bottom:10px}
+.app #panel section{margin:10px 0}
+.app #overview{padding:6px 17px 12px}
+.app .reading{margin-bottom:2px}
+.app #deviceWeather{margin-top:7px;padding-top:7px}
+.app #address{padding:9px 16px}
+.app #controls{padding:12px 16px 16px}
+.app .dial{margin:0 0 8px}
+.app #autoNote{margin-top:7px}
+.app .tools{margin:10px 0}
+.app #status:after{content:"›";font-size:18px}
+.app #status{min-height:44px}
+.app footer{text-align:center;margin:12px 0 0}
+.app #equipment[hidden]+footer #summary{display:none}
+.app body>#feedback{flex:none;text-align:center;margin:0;background:#fafffb;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px))}
+.app #setupTitle{font-size:23px}
+.app.connected #setup .art{display:none}
+.app.connected #setup{padding-top:16px}
+#appBar{flex:none;padding:4px env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+  background:#fafffb;border-top:1px solid #1244371a}
+#appBar>div{display:flex;max-width:480px;margin:auto}
+#appBar button{flex:1;display:grid;place-content:center;justify-items:center;gap:3px;font-size:12px;line-height:16px;color:#587169;background:transparent;padding:0;min-height:58px}
+#appBar button[aria-current]{color:#066852;font-weight:750}
+#appBar svg{display:block;width:54px;height:29px;padding:3px 0;border-radius:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#appBar button[aria-current] svg{background:#d6efe1;stroke-width:2.1}
+@media(max-height:480px) and (orientation:landscape){#appBar button{display:flex;align-items:center;min-height:44px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand">
+    <img class="logo" src="apple-touch-icon.png" alt="" width="34" height="34">
+    房间温控
+  </div>
+  <div class="row">
+    <span id="appMode" hidden>独立窗口</span>
+    <button class="plain" id="install" aria-haspopup="dialog" hidden>安装检查</button>
+    <button class="plain" id="settings" hidden>连接设置</button>
+    <button class="plain" id="cancel" hidden>返回</button>
+  </div>
+</header>
+
+<section id="setup">
+  <div class="art" aria-hidden="true">
+    <svg width="400" height="136" viewBox="0 0 400 136" fill="none">
+      <circle cx="270" cy="51" r="39" fill="#f4c986"/>
+      <circle cx="100" cy="105" r="68" fill="#c0dfd1"/>
+      <rect x="96" y="34" width="212" height="65" rx="14" fill="#87bba6"/>
+      <rect x="94" y="30" width="212" height="64" rx="14" fill="#fafffa"/>
+      <rect x="106" y="76" width="188" height="14" rx="7" fill="#245e52"/>
+      <path d="M113 82h174" stroke="#b4deca" stroke-width="3" stroke-linecap="round"/>
+      <path d="M123 46h26m-26 6h15" stroke="#bed8cd" stroke-width="3" stroke-linecap="round"/>
+      <path d="M253 47h10v7h-10v7h10m8-14v8h10m0-8v14" stroke="#136552" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="288" cy="47" r="2.2" stroke="#136552" stroke-width="1.8"/>
+      <path d="M152 102q-3 16-25 17m73-17v22m48-22q3 16 25 17" stroke="#489b84" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <h1 id="setupTitle">连接你的温控器</h1>
+  <p id="intro">输入巴法云用户私钥，自动查找空调、温湿度和状态主题。连接时不会打开空调。</p>
+  <form id="connection" autocomplete="off">
+    <label for="uid">巴法云用户私钥（UID）</label>
+    <div class="secret">
+      <input id="uid" type="password" placeholder="32 位十六进制字符" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">
+      <button class="plain" id="reveal" type="button">显示</button>
+    </div>
+    <details id="topics">
+      <summary>MQTT 主题 · 自动识别</summary>
+      <div class="row">
+        <button id="discover" type="button">读取主题列表</button>
+        <button id="typeTopics" type="button" class="plain">手动填写</button>
+      </div>
+      <p id="discoveryInfo" role="status">首次连接时自动查找，多个匹配项可在这里选择。</p>
+      <div id="topicPicks" hidden>
+        <label>空调控制<select id="acChoice"></select></label>
+        <label>温控状态<select id="statChoice"></select></label>
+        <label>温湿度（可选）<select id="sensorChoice"></select></label>
+      </div>
+      <div id="topicInputs" hidden>
+        <label>空调控制<input id="acTopic" value="air005" spellcheck="false" autocapitalize="none"></label>
+        <label>温控状态<input id="statTopic" value="stat777" spellcheck="false" autocapitalize="none"></label>
+        <label>温湿度（可选）<input id="sensorTopic" value="room004" spellcheck="false" autocapitalize="none"></label>
+      </div>
+    </details>
+    <label class="remember"><input id="remember" type="checkbox" checked>在本机记住密钥、主题和手动地点</label>
+    <p>仅限可信的私人设备。密钥以明文保存在本地，同源页面也能读取。查询状态和发送指令时，密钥通过 HTTPS 发往巴法云。</p>
+    <div id="setupMsg" role="alert" class="error"></div>
+    <button id="connect" class="primary" style="margin-top:15px">验证并连接</button>
+    <button id="forget" type="button" class="danger" hidden>清除本机配置并断开</button>
+  </form>
+</section>
+
+<div id="panel" hidden>
+  <section id="overview">
+    <div class="row">
+      <a href="#equipment" id="status" title="查看远程设备详情">正在读取</a>
+      <div class="row">
+        <small id="updated"></small>
+        <button class="icon" id="refresh" aria-label="刷新状态"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 1 0-2 7m2-13v6h-6"/></svg></button>
+      </div>
+    </div>
+    <div class="reading"><span id="temp">--</span><sup>°C</sup><div id="inside"><small id="insideLabel">室内 · SHT40</small><span id="humidity">湿度 --%</span></div></div>
+    <div id="phase">等待设备上报</div>
+    <p id="device"></p>
+    <div class="line row" id="deviceWeather" hidden><small id="weather"></small><small id="filtered"></small></div>
+  </section>
+  <div id="notice" role="status"></div>
+  <section id="address" aria-label="天气地点">
+    <div>
+      <div id="placeName">手机当前位置</div>
+      <p id="weatherStamp" role="status">可手动选择空调所在地</p>
+    </div>
+    <span id="outside" aria-label="室外气温">--°C</span>
+    <button id="editAddress" aria-label="修改天气地址">修改</button>
+  </section>
+  <section id="controls">
+    <div class="row"><h2>目标室温</h2><button id="apply" disabled>发送新目标</button></div>
+    <div class="dial">
+      <button id="minus" aria-label="降低半度">−</button>
+      <output id="target" aria-live="polite">26.0<sup>°C</sup></output>
+      <button id="plus" aria-label="提高半度">+</button>
+    </div>
+    <button id="locate" class="primary"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg><span id="locateLabel">定位并开启自动控温</span></button>
+    <p id="autoNote">使用手机当前位置的天气。发送约 0.1° 精度的坐标，不持续跟踪。</p>
+    <div class="tools">
+      <button data-mode="2">手动制冷</button>
+      <button data-mode="3">手动制热</button>
+      <button data-mode="1">空调自动</button>
+    </div>
+    <button id="stop" class="danger">关机并退出控温</button>
+  </section>
+  <div id="feedback" role="status" aria-live="polite"></div>
+  <section id="fallback" hidden>
+    <label for="command">备用指令，可复制到巴法云控制主题</label>
+    <input id="command" readonly spellcheck="false">
+    <button id="copy">复制指令</button>
+  </section>
+  <section id="equipment" tabindex="-1">
+    <div class="row"><h2>远程设备</h2><button class="plain" id="reloadTopics">刷新设备</button></div>
+    <p id="equipmentInfo"></p>
+    <div id="topicRows"></div>
+    <details id="extras" hidden>
+      <summary id="extrasTitle">其他主题</summary>
+      <div id="otherRows"></div>
+    </details>
+    <p id="topicsNotice" role="status"></p>
+  </section>
+  <footer><div id="summary"></div>红外仅显示已发指令，退出页面不会停止控温。<br>地名与气温来自 <a rel="noopener noreferrer" href="https://open-meteo.com/" target="_blank">Open-Meteo</a> 和 <a rel="noopener noreferrer" href="https://www.geonames.org/" target="_blank">GeoNames</a>。</footer>
+</div>
+<noscript>请开启 JavaScript 以连接温控器。</noscript>
+</main>
+<nav id="appBar" aria-label="主导航" hidden>
+  <div>
+    <button id="controlTab" aria-controls="controls">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13.5V5a3 3 0 1 1 6 0v8.5a5 5 0 1 1-6 0ZM12 10v7m6-12h2m-2 4h1"/><circle cx="12" cy="17.5" r="1.5" fill="currentColor"/></svg>
+      控温
+    </button>
+    <button id="deviceTab" aria-controls="equipment">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="11" rx="3"/><path d="M6 12h12m-2-4h2M8 18l-1 2m5-2v3m4-3 1 2"/></svg>
+      设备
+    </button>
+    <button id="settingsTab" aria-controls="setup">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3m4 0h11M3 12h11m4 0h3M3 18h4m4 0h10"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>
+      设置
+    </button>
+  </div>
+</nav>
+<dialog id="installHelp" aria-labelledby="installTitle">
+  <img class="logo" src="apple-touch-icon.png" width="64" height="64" alt="温控图标">
+  <h2 id="installTitle">当前在浏览器中</h2>
+  <p id="installState" role="status"></p>
+  <a id="installEntry" href="thermostat.html" hidden>打开主屏幕安装页</a>
+  <ol>
+    <li>用 iPhone 自带的 <b>Safari</b> 打开安装页，轻点浏览器的<b>共享</b>按钮。</li>
+    <li>选择<b>添加到主屏幕</b>，核对上方的绿色图标。若有<b>作为网页 App 打开</b>，请开启它。</li>
+    <li>轻点<b>添加</b>，从新图标启动。右上角应显示<b>独立窗口</b>。</li>
+  </ol>
+  <p>若仍显示“安装检查”，说明这次打开的是浏览器页面。无需清除 Safari 数据。</p>
+  <button id="closeInstall" class="primary">知道了</button>
+</dialog>
+<dialog id="locations" aria-labelledby="dialogTitle">
+  <div class="row">
+    <h2 id="dialogTitle">修改天气地址</h2>
+    <button id="closeAddress" class="plain">取消</button>
+  </div>
+  <form id="findPlace">
+    <label for="query">输入城市、区县或坐标</label>
+    <div class="row" style="margin-top:8px">
+      <input id="query" type="search" maxlength="72" autocomplete="off" placeholder="如 北京市海淀区" required>
+      <button id="searchPlace" type="submit">查找</button>
+    </div>
+    <small>坐标按纬度、经度填写，例如 39.9, 116.4。</small>
+  </form>
+  <p id="searchMsg" role="status"></p>
+  <div id="results"></div>
+  <button id="useGps" class="primary">使用手机当前位置</button>
+  <p id="locationNote">选址只更新本页气温，不会操作空调。点击主页面的控温按钮后才会发送坐标。搜索词将发给天气服务，请勿输入门牌或密钥。</p>
+</dialog>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+document.documentElement.classList.toggle("app",standalone);
+el("appMode").hidden = !standalone;
+el("install").hidden = standalone || !("standalone" in navigator || /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1));
+// 只检查当前设备能否读取公开资源。Safari 的系统添加面板不向网页提供安装结果。
+el("install").onclick = async ()=>{
+  const entry = el("installEntry").href;
+  el("installEntry").hidden = location.href === entry;
+  el("installHelp").showModal();
+  const state = el("installState");
+  state.classList.remove("error");
+  state.textContent = "正在检查图标和启动清单…";
+  const job = new AbortController();
+  const timeout = setTimeout(()=>job.abort(),8000);
+  const closeCheck = ()=>job.abort();
+  el("installHelp").onclose = closeCheck;
+  const options = {credentials:"omit",cache:"no-store",redirect:"error",signal:job.signal};
+  const iconUrl = document.querySelector('link[rel="apple-touch-icon"]').href;
+  const manifestUrl = document.querySelector('link[rel="manifest"]').href;
+  const [icon,manifest] = await Promise.allSettled([
+    fetch(iconUrl,options).then(async r=>{
+      const img = el("installHelp").querySelector("img");
+      await img.decode();
+      return r.ok && r.headers.get("content-type")?.startsWith("image/png") &&
+        img.src===iconUrl && img.naturalWidth===180 && img.naturalHeight===180;
+    }),
+    fetch(manifestUrl,options).then(async r=>{
+      const m = await r.json();
+      return r.ok && m.display==="standalone" && new URL(m.start_url,manifestUrl).href===entry &&
+        entry.startsWith(new URL(m.scope,manifestUrl).href) &&
+        m.icons.some(item=>new URL(item.src,manifestUrl).href===iconUrl);
+    })
+  ]);
+  clearTimeout(timeout);
+  if (!el("installHelp").open || el("installHelp").onclose !== closeCheck) return;
+  state.classList.toggle("error",!icon.value || !manifest.value);
+  state.textContent = (icon.value ? "图标可读" : "图标读取失败")+" · "+
+    (manifest.value ? "启动清单可读" : "启动清单异常");
+};
+el("closeInstall").onclick = ()=>el("installHelp").close();
+const storageKey = "esp32.climate.bemfa.v1";
+const endpoint = "https://apis.bemfa.com/va/";
+const phaseNames = {
+  manual:"手动控制", idle:"已达标 · 待机", wait_sensor:"等待室温采样",
+  sensor_fault:"传感器故障", temp_out_of_range:"室温超出保护范围",
+  wait_location:"等待手机定位", wait_weather:"等待当地气温",
+  season_hold:"季节限制 · 待机", outdoor_hold:"室外气温限制 · 待机",
+  min_on:"等待最短运行时间", min_off:"等待最短停机时间",
+  reverse_wait:"等待冷热换向", cooling:"正在制冷", heating:"正在制热"
+};
+const modeNames = {cool:"制冷", heat:"制热", auto:"空调自动", off:"关机"};
+const seasons = {spring:"春季",summer:"夏季",autumn:"秋季",winter:"冬季"};
+const errors = {
+  min_off:"停机未满 5 分钟，请稍后再开启。", turn_off_first:"请先关机，等待 5 分钟再切换模式。",
+  wait_ntp:"设备正在校时，请稍后重新定位。", stale_location:"定位已过期，请检查手机时间并重新定位。",
+  preboot_location:"设备已重启，请重新定位。", duplicate_location:"这次定位已经使用，请重新获取。",
+  loop_unavailable:"设备未启用传感器或红外。", weather_unavailable:"设备天气任务不可用。",
+  rate_limited:"指令太频繁，请稍后再试。", temp_out_of_range:"目标温度需在 16 到 30°C 之间。",
+  bad_loop_command:"请检查设备的闭环固件版本。", unknown_cmd:"设备不支持该指令。"
+};
+let config = null, lastState = null, lastAt = 0, lastEventAt = 0, offline = false, dirty = false, target = 26;
+let epoch = 0, timer, reading = null, sending = false, locating = false, pending = null;
+let fixId = 0, fallbackUntil = 0;
+const validUid = value => typeof value === "string" && /^[0-9a-f]{32}$/i.test(value);
+const validTopic = value => typeof value === "string" && /^[a-z0-9]{1,59}$/i.test(value);
+const valid = c => c && validUid(c.uid) && validTopic(c.ac) && validTopic(c.stat) && c.ac !== c.stat &&
+  (!c.sensor || (validTopic(c.sensor) && ![c.stat,c.ac].includes(c.sensor)));
+const unix = () => Math.floor(Date.now()/1000);
+const value = (x, places=1) => Number.isFinite(x) ? x.toFixed(places) : "--";
+function display(id, text) {
+  const node = el(id);
+  if (node.textContent !== text) node.textContent = text;
+}
+function feedback(text, failed=false) {
+  display("feedback", text);
+  el("feedback").classList.toggle("error", failed);
+}
+function controls() {
+  el("target").firstChild.nodeValue = target.toFixed(1);
+  el("minus").disabled = target <= 16 || sending;
+  el("plus").disabled = target >= 30 || sending;
+  el("apply").disabled = sending || locating || !dirty;
+  el("locate").disabled = sending || locating;
+  el("editAddress").disabled = sending || locating;
+  el("query").disabled = el("useGps").disabled = locating;
+  el("stop").disabled = sending;
+  el("settings").disabled = el("settingsTab").disabled = sending;
+  el("deviceTab").disabled = locating;
+  for (const button of document.querySelectorAll("[data-mode]")) button.disabled = sending || locating;
+  const active = lastState?.thermostat?.closed_loop;
+  const source = config?.place ? "按此地址" : "定位并";
+  display("locateLabel", locating ? "正在获取手机位置…" : source+(active ? "更新控温" : "开启自动控温"));
+  display("autoNote",config?.place ? "点击后，将目标和所选地点发给温控器。" :
+    "使用手机新位置，也可手动选择空调所在地。");
+}
+function clearFallback() {
+  el("fallback").hidden = true;
+  el("command").value = "";
+  fallbackUntil = 0;
+}
+function adjust(amount) {
+  fixId++;
+  locating = false;
+  clearFallback();
+  target = Math.max(16, Math.min(30, target + amount));
+  dirty = target !== lastState?.thermostat?.target_c;
+  controls();
+}
+// 控温与设备共用状态和轮询，切换时保留尚未发送的目标温度。
+function selectTab(tab) {
+  el("address").hidden = el("controls").hidden = tab !== "controlTab";
+  el("equipment").hidden = tab !== "deviceTab";
+  for (const item of el("appBar").querySelectorAll("button")) {
+    if (item.id === tab) item.setAttribute("aria-current","page");
+    else item.removeAttribute("aria-current");
+  }
+  document.querySelector("main").scrollTop = 0;
+  window.scrollTo(0,0);
+}
+function openPanel(tab) {
+  if (el("panel").hidden) {
+    changeView(false,tab);
+    refresh();
+  } else selectTab(tab);
+}
+if (standalone) {
+  el("appBar").before(el("feedback"));
+  el("controlTab").onclick = ()=>openPanel("controlTab");
+  el("deviceTab").onclick = ()=>openPanel("deviceTab");
+  el("settingsTab").onclick = ()=>{if (el("setup").hidden) changeView(true)};
+  el("status").onclick = event=>{
+    event.preventDefault();
+    if (locating) return;
+    selectTab("deviceTab");
+    el("equipment").focus();
+  };
+}
+function changeView(setup,tab="controlTab") {
+  ++epoch;
+  setupJob?.abort();
+  setupJob = null;
+  topicJob?.abort();
+  topicJob = null;
+  el("reloadTopics").disabled = false;
+  setupBusy(false);
+  fixId++;
+  locating = false;
+  el("deviceTab").disabled = false;
+  clearTimeout(timer);
+  reading?.abort();
+  reading = null;
+  el("refresh").disabled = false;
+  clearFallback();
+  el("uid").value = "";
+  el("uid").type = "password";
+  display("reveal","显示");
+  el("setup").hidden = !setup;
+  el("panel").hidden = setup;
+  el("settings").hidden = setup || standalone;
+  el("cancel").hidden = !setup || !config || standalone;
+  el("forget").hidden = !setup || !config;
+  if (standalone) {
+    document.documentElement.classList.toggle("connected",!!config);
+    el("appBar").hidden = !config;
+    el("feedback").hidden = setup;
+    selectTab(setup ? "settingsTab" : tab);
+  }
+  el("connect").disabled = false;
+  display("setupMsg","");
+  if (setup) {
+    if (el("locations").open) el("locations").close();
+    forecastRequest?.abort();
+    forecastRequest = null;
+    el("remember").checked = config ? saved : true;
+    el("topics").open = false;
+    topicSetup(config && topics.length ? topics : null);
+    el("uid").placeholder = config ? "留空沿用当前私钥" : "32 位十六进制字符";
+    display("setupTitle",config ? "连接设置" : "连接你的温控器");
+    display("connect",config ? "验证并保存" : "验证并连接");
+  } else {
+    choices = null;
+    for (const key of roles) el(key+"Choice").replaceChildren();
+    refreshWeather();
+    renderOtherTopics();
+    display("summary",config.stat + " · " + config.ac + " · 前台每 15 秒更新");
+    controls();
+  }
+}
+function resetState() {
+  lastState = pending = gpsPlace = null;
+  topics = [];
+  topicsAt = 0;
+  display("topicsNotice","");
+  el("extras").open = false;
+  el("topicRows").replaceChildren();
+  el("otherRows").replaceChildren();
+  dirty = offline = false;
+  lastAt = lastEventAt = 0;
+  target = 26;
+  display("notice","");
+  feedback("");
+  render();
+}
+function readStored() {
+  try {
+    const c = JSON.parse(localStorage.getItem(storageKey));
+    if (valid(c)) {
+      if (!validPlace(c.place)) delete c.place;
+      if (c.sensor===undefined && c.stat==="stat777") c.sensor="room004";
+      return c;
+    }
+  } catch {}
+  return null;
+}
+async function api(c, message, controller, list=false) {
+  const writing = message !== undefined;
+  const args = {uid:c.uid, type:1, topic:writing ? c.ac : c.stat};
+  const url = list ? "https://apis.bemfa.com/vb/api/v2/allTopic?"+new URLSearchParams({openID:c.uid,type:1}) :
+    writing ? endpoint+"postJsonMsg" :
+    endpoint+"getmsg?"+new URLSearchParams({...args, num:12});
+  const options = {signal:controller.signal, cache:"no-store", credentials:"omit",
+                   redirect:"error", referrerPolicy:"no-referrer"};
+  if (writing) {
+    options.method = "POST";
+    options.headers = {"Content-Type":"application/json; charset=utf-8"};
+    options.body = JSON.stringify({...args, msg:message});
+  }
+  const timeout = setTimeout(()=>controller.abort(), 9000);
+  let body;
+  try {
+    const response = await fetch(url, options);
+    if (!response.ok) throw new Error();
+    body = await response.json();
+  } catch {
+    throw new Error(controller.signal.aborted ? "请求超时，请检查网络。" : "无法访问巴法云，请检查网络或稍后重试。");
+  } finally {
+    clearTimeout(timeout);
+  }
+  if (body?.code !== 0 && body?.code !== "0") {
+    if (String(body?.code) === "40003") throw new Error("用户私钥不正确，请检查 UID。");
+    if (String(body?.code) === "40004") throw new Error("密钥或主题不正确，请核对巴法云设置。");
+    if (String(body?.code) === "10002") throw new Error("巴法云请求参数有误，请检查主题和私钥。");
+    throw new Error("巴法云未接受请求，请稍后重试。");
+  }
+  if (writing) return;
+  if (body.data == null) return [];
+  if (!Array.isArray(body.data)) throw new Error("状态主题返回格式异常。");
+  return body.data;
+}
+
+function timestamp(row,m) {
+  let ts = Number(row.unix) || Number(m?.ts);
+  if (ts>1e12) ts = Math.floor(ts/1000);
+  if (!ts && typeof row.time==="string" && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(row.time))
+    ts = Date.parse(row.time.replace(" ","T")+"+08:00")/1000;
+  return Number.isFinite(ts) && ts>0 ? ts : 0;
+}
+function decodeMessage(m) {
+  for (let pass=0; pass<2 && typeof m==="string"; pass++) {
+    m = m.trim();
+    if (!m.startsWith("{") && !m.startsWith('"')) break;
+    try { m = JSON.parse(m) } catch {break}
+  }
+  return m;
+}
+function parseRows(rows) {
+  const messages = [];
+  for (const row of rows) {
+    const m = decodeMessage(row?.msg);
+    if (!m) continue;
+    const ts = timestamp(row,m);
+    if (ts) messages.push({m,ts});
+  }
+  return messages.sort((a,b)=>b.ts-a.ts);
+}
+function render() {
+  const th = lastState?.thermostat, w = lastState?.weather;
+  const age = unix() - lastAt;
+  const live = !!lastState && !offline && currentStamp(lastAt);
+  const room = sensorTopic();
+  const fallback = !live && !offline && room?.sensor && currentStamp(room.ts);
+  const env = fallback ? room.sensor : lastState?.env;
+  display("insideLabel",fallback ? "温湿度主题 · "+topicTime(room.ts) : live || !lastState ? "室内 · SHT40" : "室内 · 上次读数");
+  el("status").dataset.state = live ? "live" : offline ? "off" : "wait";
+  display("status", offline ? "设备离线" : !lastState ? "暂无状态" : live ? "设备在线" : "状态已过期");
+  display("updated",lastAt ? topicTime(lastAt)+" 上报" : "");
+  display("temp",env?.ok ? value(env.temp_c) : "--");
+  display("humidity","湿度 "+(env?.ok ? value(env.humidity,0) : "--")+"%");
+  const phase = phaseNames[th?.phase] || "等待设备上报";
+  const wait = Math.max(0, (Number(th?.wait_s)||0) - Math.max(0,age));
+  const power = th?.enabled ? (modeNames[th.mode] || "已开机") : "已关机";
+  display("phase", !th ? "等待设备上报" : (live ? "" : "上次 · ") +
+    (th.closed_loop ? phase : "手动 · "+power) + (live && wait ? " "+wait+" 秒" : ""));
+  display("device", th ? (th.closed_loop ? "闭环已开启" : "闭环已关闭") +
+    " · 目标 "+value(th.target_c)+"°C · "+(th.enabled ? "红外 "+power+" "+value(th.ir_temp_c,0)+"°C" : "空调已关机") : "");
+  el("deviceWeather").hidden = !th?.closed_loop;
+  display("weather", w?.located ? "设备参考 · "+(seasons[w.season] || "季节待定") +
+    (w.fresh ? " · 室外 "+value(w.outdoor_c)+"°C" : " · 气温待更新") : "设备等待天气");
+  display("filtered",th?.closed_loop ? "滤波 "+value(th.filtered_c)+"°C" : "");
+  renderEquipment();
+  controls();
+}
+function accept(rows) {
+  const entry = topics.find(t=>t.id===config.stat);
+  const data = parseRows(entry?.state ? [...rows,{msg:entry.state,unix:entry.ts}] : rows);
+  const state = data.find(({m})=>m.type === "state" && m.env && m.thermostat);
+  const event = data.find(({m})=>m === "offline" || m === "online" || m === state?.m);
+  if (state && state.ts >= lastAt) {
+    lastState = state.m;
+    lastAt = state.ts;
+    const t = lastState.thermostat.target_c;
+    if (!dirty && Number.isFinite(t) && t>=16 && t<=30) target = t;
+  }
+  if (event && event.ts >= lastAt && event.ts >= lastEventAt) {
+    offline = event.m === "offline";
+    lastEventAt = event.ts;
+  }
+  display("notice",!lastState ? "还没有状态记录，请确认设备已联网并核对状态主题。" :
+    !lastState.env.ok ? "当前测温失败，请检查 SHT40。" : "");
+  if (pending) {
+    const p = pending;
+    const ack = data.find(({m,ts})=>m.type==="result" && m.id===p.id && ts>=p.at);
+    const th = lastState?.thermostat;
+    const matches = !offline && th && lastAt >= p.at && lastAt > p.previous &&
+      (p.kind === "off" ? !th.enabled && !th.closed_loop :
+       th.target_c === p.temp && (p.kind === "target" ||
+       (p.kind === "loop" ? th.closed_loop : !th.closed_loop && th.enabled && th.mode === p.kind)));
+    if (ack && ack.m.ok === false) {
+      feedback(errors[ack.m.err] || "温控器拒绝了这条指令，请检查设备状态。",true);
+      pending = null;
+    } else if (matches || (ack?.m.ok && p.id !== "text")) {
+      if (p.temp === target && p.kind!=="off") dirty = false;
+      feedback(matches ? "设备状态已更新。" : "温控器已确认指令。");
+      pending = null;
+    }
+  }
+  render();
+}
+
+function schedule(ms) {
+  clearTimeout(timer);
+  if (!document.hidden && !el("panel").hidden && config) timer = setTimeout(refresh,ms);
+}
+async function refresh() {
+  if (!config || reading || el("panel").hidden || document.hidden) return;
+  clearTimeout(timer);
+  const current = epoch;
+  if (unix()-topicsAt>=45) refreshTopics();
+  reading = new AbortController();
+  el("refresh").disabled = true;
+  try {
+    const rows = await api(config,undefined,reading);
+    if (current === epoch) accept(rows);
+  } catch (err) {
+    if (current === epoch) {
+      if (topics.some(t=>t.id===config.stat && t.state)) accept([]);
+      display("notice", "历史记录刷新失败。"+err.message);
+    }
+  } finally {
+    if (current === epoch) {
+      reading = null;
+      el("refresh").disabled = false;
+      schedule(pending ? 2600 : 15000);
+    }
+  }
+}
+
+// 云端的 online 表示有人订阅主题。温控器是否在线以状态上报为准。
+const roles = ["ac","stat","sensor"];
+let topics = [], topicsAt = 0, topicJob = null, setupJob = null, choices = null;
+function normalizeTopic(row) {
+  const id = row.topic, msg = decodeMessage(row.msg);
+  const kind = String(row.deviceType || row.tid || "").toLowerCase();
+  const role = msg?.type==="state" && msg.env && msg.thermostat ? "stat" :
+    id==="stat777" || /^(stat|state|status)\w*777$/i.test(id) ? "stat" :
+    id.endsWith("005") || kind==="aircondition" ? "ac" :
+    id.endsWith("004") || kind==="sensor" ? "sensor" : "";
+  let sensor = null;
+  if (typeof msg==="string") {
+    const match = msg.match(/^#(-?\d+(?:\.\d+)?)#(\d+(?:\.\d+)?)(?:#|$)/);
+    if (match && Number(match[2])<=100)
+      sensor = {temp_c:Number(match[1]),humidity:Number(match[2]),ok:true};
+  }
+  const online = [true,1,"1","true"].includes(row.online) ? true :
+    [false,0,"0","false"].includes(row.online) ? false : null;
+  return {id,role,sensor,online,ts:timestamp(row,msg),
+    name: typeof row.name==="string" ? row.name.slice(0,60) : "",
+    // 不保留其他设备的原始消息或控制指令。
+    state:role==="stat" && (msg?.type==="state" || msg==="offline" || msg==="online") ? msg : null};
+}
+async function getTopics(uid, controller) {
+  const rows = await api({uid},undefined,controller,true);
+  return rows.filter(row=>validTopic(row?.topic)).map(normalizeTopic);
+}
+function topicSetup(list) {
+  choices = list;
+  el("topicInputs").hidden = true;
+  el("topicPicks").hidden = !list?.length;
+  const prior = (el("uid").value.trim() || config?.uid)===config?.uid ? config : null;
+  const defaults = {ac:"air005",stat:"stat777",sensor:"room004"};
+  for (const role of roles) {
+    const pick = el(role+"Choice");
+    pick.replaceChildren(new Option(role==="sensor" ? "不绑定" : "请选择主题",""));
+    const matches = list?.filter(t=>t.role===role) || [];
+    const previous = prior?.[role];
+    const inferred = matches.length===1 ? matches[0].id : "";
+    const chosen = previous==="" || list?.some(t=>t.id===previous) ? previous : inferred;
+    for (const t of list || []) pick.add(new Option(t.name ? t.name+" · "+t.id : t.id,t.id));
+    pick.value = chosen;
+    el(role+"Topic").value = chosen || (previous ?? defaults[role]);
+  }
+  display("discoveryInfo",list?.length ? "发现 "+list.length+" 个主题，请确认它们属于同一台温控器。" :
+    list ? "没有找到 MQTT 主题，请核对账号，或手动填写。" : "连接时自动查找，有多个匹配项时可在这里选择。");
+}
+function manualTopics() {
+  if (!el("topicPicks").hidden) {
+    for (const role of roles) el(role+"Topic").value = el(role+"Choice").value;
+  }
+  el("topicInputs").hidden = false;
+  el("topicPicks").hidden = true;
+  el("topics").open = true;
+  display("discoveryInfo","请按固件实际使用的主题填写。温湿度主题可留空。");
+}
+function setupBusy(busy) {
+  for (const id of ["connect","discover","typeTopics","uid","remember"])
+    el(id).disabled = busy;
+  for (const role of roles) el(role+"Topic").disabled = el(role+"Choice").disabled = busy;
+  display("connect",busy ? "正在验证…" : config ? "验证并保存" : "验证并连接");
+}
+async function connect(discoverOnly) {
+  if (setupJob) return;
+  const uid = el("uid").value.trim() || config?.uid;
+  if (!validUid(uid)) return display("setupMsg","请填写巴法云控制台的 32 位用户私钥。");
+  const job = setupJob = new AbortController();
+  const remember = el("remember").checked;
+  setupBusy(true);
+  display("setupMsg","");
+  try {
+    if (discoverOnly || (choices===null && el("topicInputs").hidden)) {
+      let list;
+      try {
+        list = await getTopics(uid, job);
+      } catch (err) {
+        if (job!==setupJob) return;
+        manualTopics();
+        display("setupMsg",err.message+" 可重试读取列表或手动确认主题。");
+        return;
+      }
+      if (job!==setupJob) return;
+      topicSetup(list);
+      if (discoverOnly || !list.length) {
+        el("topics").open = true;
+        if (!list.length) manualTopics();
+        return;
+      }
+    }
+    const suffix = el("topicInputs").hidden ? "Choice" : "Topic";
+    const c = {uid};
+    for (const role of roles) c[role] = el(role+suffix).value.trim();
+    if (!valid(c)) {
+      el("topics").open = true;
+      return display("setupMsg","请选择不同的控制和状态主题，温湿度主题可留空。");
+    }
+    const rows = await api(c,undefined,job);
+    if (job!==setupJob) return;
+    if (config?.uid===uid && config.ac===c.ac && config.place) c.place = config.place;
+    const list = choices;
+    let warning = "";
+    try {
+      if (remember) localStorage.setItem(storageKey,JSON.stringify(c));
+      else localStorage.removeItem(storageKey);
+    } catch {
+      warning = "无法写入本机配置，当前连接仅本次有效。若之前保存过密钥，请检查浏览器网站数据。";
+    }
+    saved = remember && !warning;
+    config = c;
+    resetState();
+    if (list?.length) {
+      topics = list;
+      topicsAt = unix();
+    }
+    changeView(false);
+    accept(rows);
+    if (!topics.length) refreshTopics();
+    if (warning) feedback(warning,true);
+    schedule(15000);
+  } catch (err) {
+    if (job===setupJob) display("setupMsg",err.message);
+  } finally {
+    if (job===setupJob) {
+      setupJob = null;
+      setupBusy(false);
+    }
+  }
+}
+el("uid").oninput = ()=>{
+  if (el("topicInputs").hidden || choices!==null) topicSetup(null);
+  display("setupMsg","");
+};
+el("connection").onsubmit = e=>{e.preventDefault();connect(false)};
+el("discover").onclick = ()=>connect(true);
+el("typeTopics").onclick = manualTopics;
+
+function topicTime(ts) {
+  if (!ts) return "暂无记录";
+  const date = new Date(ts*1000);
+  return (date.toDateString()!==new Date().toDateString() ? (date.getMonth()+1)+"/"+date.getDate()+" " : "")+
+    date.toLocaleTimeString("zh-CN",{hour12:false});
+}
+const currentStamp = ts=>ts>0 && Math.abs(unix()-ts)<=60;
+const sensorTopic = ()=>topics.find(t=>t.id===config?.sensor);
+function deviceRow(title,detail,badge,tone="") {
+  const row = document.createElement("div");
+  row.className = "topicRow";
+  const col = document.createElement("div");
+  const name = document.createElement("strong"), text = document.createElement("small");
+  const status = document.createElement("span");
+  name.textContent = title;
+  text.textContent = detail;
+  status.textContent = badge;
+  status.className = "badge "+tone;
+  col.append(name,text);
+  row.append(col,status);
+  return row;
+}
+function renderEquipment() {
+  if (!config || el("panel").hidden) return;
+  const fresh = currentStamp(lastAt) && !offline;
+  const state = lastState, env = state?.env;
+  const ac = topics.find(t=>t.id===config.ac), room = sensorTopic();
+  const info = [];
+  if (state?.fw) info.push("固件 "+state.fw);
+  if (Number.isFinite(state?.rssi)) info.push("Wi-Fi "+state.rssi+" dBm");
+  if (Number.isFinite(state?.uptime)) info.push("运行 "+Math.floor(state.uptime/3600)+" 时 "+Math.floor(state.uptime%3600/60)+" 分");
+  display("equipmentInfo",info.length ? (fresh ? "" : "上次 · ")+info.join(" · ") : "等待设备信息");
+  const rows = el("topicRows");
+  const status = offline ? "已离线" : fresh ? "在线" : state ? "上报过期" : "等待上报";
+  const subscribed = currentStamp(topicsAt) ? ac?.online : null;
+  const sensorFresh = !fresh && !offline && room?.sensor && currentStamp(room.ts);
+  const reading = sensorFresh ? room.sensor : env;
+  const measured = reading?.ok && Number.isFinite(reading.temp_c);
+  const sensorInfo = measured ? value(reading.temp_c)+"°C · "+value(reading.humidity,0)+"% RH" :
+    env ? "连续读取失败 "+(env.fail_streak||0)+" 次" : "等待测量";
+  rows.replaceChildren(
+    deviceRow("ESP32 温控器",config.stat+" · "+topicTime(lastAt),status,fresh?"ok":"warn"),
+    deviceRow(ac?.name || "空调控制",config.ac+" · MQTT 订阅",
+      subscribed===true ? "有订阅" : subscribed===false ? "无订阅" : "未知",
+      subscribed===true?"ok":subscribed===false?"warn":""),
+    deviceRow("温湿度传感器",(config.sensor||"SHT40")+" · "+sensorInfo,
+      sensorFresh?"主题读数":!fresh?"暂无新值":measured?"正常":"异常",sensorFresh || (fresh && measured)?"ok":"warn")
+  );
+}
+function renderOtherTopics() {
+  const other = topics.filter(t=>![config.ac,config.stat,config.sensor].includes(t.id));
+  el("extras").hidden = other.length===0;
+  display("extrasTitle","其他 MQTT 主题（"+other.length+"）");
+  const recent = currentStamp(topicsAt);
+  el("otherRows").replaceChildren(...other.map(t=>deviceRow(t.name || t.id,
+    (t.name ? t.id+" · " : "")+(t.sensor ? value(t.sensor.temp_c)+"°C · " : "")+topicTime(t.ts),
+    !recent || t.online===null ? "未知" : t.online ? "有订阅" : "无订阅",recent && t.online ? "ok" : "")));
+}
+async function refreshTopics() {
+  if (!config || topicJob || el("panel").hidden || document.hidden) return;
+  const job = topicJob = new AbortController();
+  el("reloadTopics").disabled = true;
+  display("topicsNotice","");
+  try {
+    const list = await getTopics(config.uid,job);
+    if (topicJob!==job) return;
+    topics = list;
+    topicsAt = unix();
+    if (![config.ac,config.stat].every(id=>topics.some(t=>t.id===id)))
+      display("topicsNotice","部分绑定主题不在当前列表中，请到连接设置重新选择。");
+    const stat = topics.find(t=>t.id===config.stat);
+    renderOtherTopics();
+    if (stat?.state && stat.ts>lastAt) accept([]);
+    else render();
+  } catch {
+    if (topicJob===job) {
+      topics = [];
+      topicsAt = 0;
+      display("topicsNotice","未能读取主题列表，仍会单独读取温控状态。");
+      renderOtherTopics();
+      render();
+    }
+  } finally {
+    if (topicJob===job) {
+      topicJob = null;
+      el("reloadTopics").disabled = false;
+    }
+  }
+}
+el("reloadTopics").onclick = ()=>{refreshTopics();refresh()};
+el("reveal").onclick = () => {
+  const reveal = el("uid").type === "password";
+  el("uid").type = reveal ? "text" : "password";
+  display("reveal",reveal ? "隐藏" : "显示");
+};
+el("settings").onclick = () => changeView(true);
+el("cancel").onclick = () => {changeView(false); refresh()};
+el("forget").onclick = () => {
+  if (!confirm("清除本机保存的密钥、主题和天气地点？这不会关闭空调。")) return;
+  let failed = false;
+  try {localStorage.removeItem(storageKey)} catch {failed = true}
+  config = null;
+  saved = false;
+  resetState();
+  changeView(true);
+  display("setupMsg",failed ? "已断开。请在浏览器设置中清除此站点的数据。" : "本机配置已清除。");
+};
+el("refresh").onclick = ()=>{ refreshTopics(); refresh(); refreshWeather() };
+el("minus").onclick = () => adjust(-0.5);
+el("plus").onclick = () => adjust(0.5);
+
+async function send(kind, text="") {
+  if (sending || !config || el("panel").hidden) return;
+  ++fixId;
+  locating = false;
+  sending = true;
+  pending = null;
+  clearFallback();
+  controls();
+  const current = epoch;
+  const at = unix();
+  const id = text ? "text" : Array.from(crypto.getRandomValues(new Uint8Array(12)),
+    b=>b.toString(16).padStart(2,"0")).join("");
+  const message = text || JSON.stringify({id,ts:at,cmd:kind==="off" ? "ac_off" : "set_target",
+                                         payload:kind==="off" ? {} : {temp_c:target}});
+  const action = {kind,at,id,temp:target,previous:lastAt};
+  feedback("正在发送…");
+  try {
+    await api(config,message,new AbortController());
+    if (current !== epoch) return;
+    pending = action;
+    feedback("巴法云已接收，等待温控器确认…");
+    schedule(1200);
+  } catch (err) {
+    if (current !== epoch) return;
+    feedback(err.message+" 请先刷新状态，避免重复发送。",true);
+    el("command").value = text || (kind === "off" ? "off" : String(target));
+    el("fallback").hidden = false;
+    fallbackUntil = kind === "loop" ? Number(text.split("#")[4])+600 : at+600;
+    schedule(2000);
+  } finally {
+    sending = false;
+    controls();
+  }
+}
+el("apply").onclick = () => send("target");
+el("stop").onclick = () => send("off");
+for (const b of document.querySelectorAll("[data-mode]")) {
+  b.onclick = () => {
+    const mode = b.dataset.mode;
+    send({1:"auto",2:"cool",3:"heat"}[mode],"on#"+mode+"#"+target.toFixed(1));
+  };
+}
+// 地点预览和设备实际使用的天气分开记录。GPS 位置只留在本次页面会话。
+let gpsPlace = null, searchRequest = null, forecastRequest = null, forecastAt = 0;
+let saved = false;
+const validPoint = (lat,lon) => Number.isFinite(lat) && Math.abs(lat)<=90 &&
+  Number.isFinite(lon) && Math.abs(lon)<=180;
+const validPlace = p => p && typeof p.name === "string" && p.name.length > 0 &&
+  p.name.length <= 160 && validPoint(p.lat,p.lon);
+const grid = (name,lat,lon) => ({name,lat:Number(lat.toFixed(1)),lon:Number(lon.toFixed(1))});
+const coords = p => p.lat.toFixed(1)+", "+p.lon.toFixed(1);
+const selectedPlace = () => config?.place || gpsPlace;
+
+async function publicJson(url,controller) {
+  const timeout = setTimeout(()=>controller.abort(),10000);
+  try {
+    const response = await fetch(url,{signal:controller.signal,credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
+    if (!response.ok) throw new Error();
+    return await response.json();
+  } finally {clearTimeout(timeout)}
+}
+function cancelSearch() {
+  searchRequest?.abort();
+  searchRequest = null;
+  el("results").replaceChildren();
+  display("searchMsg","");
+  el("searchPlace").disabled = false;
+}
+function locationError(message) {
+  display("searchMsg",message);
+  el("searchMsg").classList.add("error");
+}
+function addressVariants(text) {
+  const parts = text.match(/[^省市区县]+(?:省|市|区|县|$)/g);
+  if (!/^[\u3400-\u9fff]+$/.test(text) || !parts) return [text];
+  const leaf = parts.at(-1);
+  const core = leaf.replace(/[市区县省]$/,"");
+  return [...new Set([leaf,core,parts.at(-2)?.replace(/[市]$/,""),text])]
+    .filter(s=>s && s.length>=2).slice(0,3);
+}
+function listPlaces(places) {
+  el("results").replaceChildren();
+  display("searchMsg","点击地点选用，坐标将取整到 0.1°。");
+  for (const place of places) {
+    const button = document.createElement("button");
+    const detail = document.createElement("small");
+    detail.textContent = coords(place);
+    button.textContent = place.name;
+    button.append(detail);
+    button.onclick = ()=>choosePlace(place);
+    el("results").append(button);
+  }
+}
+async function findPlaces(event) {
+  event.preventDefault();
+  cancelSearch();
+  const term = el("query").value.trim().replaceAll("，",",");
+  el("searchMsg").classList.remove("error");
+  if (term.length < 2 || validUid(term)) return locationError("请输入城市或区县名称。");
+  if (/^[\d\s.,+-]+$/.test(term)) {
+    const pair = term.split(/[\s,]+/);
+    const [lat,lon] = pair.map(Number);
+    if (pair.length !== 2 || !pair.every(Boolean) || !validPoint(lat,lon))
+      return locationError("请检查纬度（−90 到 90）与经度（−180 到 180）。");
+    listPlaces([grid("自定义坐标",lat,lon)]);
+    return;
+  }
+  const job = searchRequest = new AbortController();
+  display("searchMsg","正在查找地点…");
+  el("searchPlace").disabled = true;
+  try {
+    const found = new Map();
+    const variants = addressVariants(term);
+    for (const name of variants) {
+      if (found.size && (name===term || !variants[0].includes(name))) break;
+      const params = new URLSearchParams({name,count:25,language:"zh"});
+      const response = await publicJson("https://geocoding-api.open-meteo.com/v1/search?"+params,job);
+      if (job !== searchRequest) return;
+      for (const r of response.results || []) {
+        if (!validPoint(r.latitude,r.longitude) || !r.name) continue;
+        const labels = [r.country,r.admin1,r.admin2,r.admin3,r.name].filter(Boolean);
+        const text = [...new Set(labels)].join(" · ");
+        const place = grid(text.slice(0,160),r.latitude,r.longitude);
+        const rank = (r.name===name ? 4:0) + (r.country_code==="CN" && /[\u3400-\u9fff]/.test(term) ? 2:0)
+          + [r.admin1,r.admin2,r.admin3].filter(s=>s && term.includes(s)).length*4;
+        if (!found.has(coords(place)) || rank > found.get(coords(place)).rank)
+          found.set(coords(place),{place,rank});
+      }
+    }
+    const choices = [...found.values()].sort((a,b)=>b.rank-a.rank).slice(0,10);
+    if (choices.length) listPlaces(choices.map(x=>x.place));
+    else locationError("没有匹配地点，请试试附近城市或直接输入坐标。");
+  } catch {
+    if (job===searchRequest) locationError("地名查询失败，请重试或直接输入坐标。");
+  } finally {
+    if (job===searchRequest) {
+      searchRequest = null;
+      el("searchPlace").disabled = false;
+    }
+  }
+}
+function choosePlace(place, gps=false) {
+  if (!config || sending || el("panel").hidden) return;
+  gpsPlace = gps ? place : null;
+  if (gps) delete config.place;
+  else config.place = place;
+  let notice = "已更新天气预览，尚未发送到温控器。";
+  if (saved) {
+    try {localStorage.setItem(storageKey,JSON.stringify(config))}
+    catch {notice = "地点仅本次有效，未能保存到浏览器。"}
+  }
+  el("locations").close();
+  clearFallback();
+  feedback(notice);
+  controls();
+  refreshWeather();
+}
+async function refreshWeather() {
+  forecastRequest?.abort();
+  forecastRequest = null;
+  const p = selectedPlace();
+  forecastAt = unix();
+  display("placeName",p ? (p.name==="自定义坐标" ? coords(p) : p.name) : "手机当前位置");
+  display("outside","--°C");
+  if (!p) {
+    display("weatherStamp","修改地址查看气温");
+    return;
+  }
+  display("weatherStamp","正在获取室外气温…");
+  const job = forecastRequest = new AbortController();
+  try {
+    const params = new URLSearchParams({latitude:p.lat.toFixed(1),longitude:p.lon.toFixed(1),
+      current:"temperature_2m",temperature_unit:"celsius",timeformat:"unixtime",timezone:"auto"});
+    const res = await publicJson("https://api.open-meteo.com/v1/forecast?"+params,job);
+    if (job !== forecastRequest) return;
+    const t = res.current?.temperature_2m, at = res.current?.time;
+    if (!Number.isFinite(t) || t < -90 || t > 65 || res.current_units?.temperature_2m !== "°C" ||
+        !Number.isFinite(at) || at > unix()+60 || unix()-at > 6*3600) throw new Error();
+    const time = new Date((at + (res.utc_offset_seconds||0))*1000).toISOString().slice(11,16);
+    display("outside",value(t)+"°C");
+    display("weatherStamp","室外 · 当地 "+time+" · "+(config.place ? "手动地点" : "手机定位"));
+  } catch {
+    if (job===forecastRequest) display("weatherStamp","气温暂不可用，点顶部刷新重试");
+  } finally {
+    if (job===forecastRequest) forecastRequest = null;
+  }
+}
+function requestGps(preview) {
+  const id = ++fixId;
+  locating = true;
+  controls();
+  const report = message=>preview ? locationError(message) : feedback(message,true);
+  function fail(message) {
+    if (id !== fixId) return;
+    locating = false;
+    controls();
+    report(message);
+  }
+  if (!window.isSecureContext || !navigator.geolocation)
+    return fail("请用系统浏览器访问 HTTPS 网页并允许定位。");
+  if (preview) {
+    cancelSearch();
+    display("searchMsg","正在获取手机位置…");
+  } else {
+    clearFallback();
+    feedback("正在获取新的手机位置…");
+  }
+  navigator.geolocation.getCurrentPosition(pos=>{
+    if (id!==fixId) return;
+    const {latitude,longitude}=pos.coords, stamp=Math.floor(pos.timestamp/1000);
+    if (!validPoint(latitude,longitude) || !Number.isFinite(stamp) || Math.abs(unix()-stamp)>60)
+      return fail("未获取有效的新位置，请重试。");
+    locating = false;
+    const p = grid("手机当前位置",latitude,longitude);
+    if (preview) choosePlace(p,true);
+    else {
+      gpsPlace = p;
+      refreshWeather();
+      sendLoop(p,stamp);
+    }
+  },err=>fail(err.code===1 ? "定位被拒绝，可改用手动地址。" : "定位失败，请检查定位服务或手动输入。"),
+    {maximumAge:0,timeout:20000,enableHighAccuracy:false});
+}
+function sendLoop(p,stamp) {
+  send("loop",["loop",target.toFixed(1),p.lat.toFixed(1),p.lon.toFixed(1),stamp].join("#"));
+}
+el("editAddress").onclick = ()=>{
+  cancelSearch();
+  el("query").value = "";
+  el("locations").showModal();
+};
+el("findPlace").onsubmit = findPlaces;
+el("closeAddress").onclick = ()=>el("locations").close();
+el("locations").onclose = ()=>{
+  ++fixId;
+  locating = false;
+  cancelSearch();
+  el("query").value = "";
+  controls();
+};
+el("query").oninput = cancelSearch;
+el("useGps").onclick = ()=>requestGps(true);
+el("locate").onclick = ()=>{
+  if (config?.place) sendLoop(config.place,unix());
+  else requestGps(false);
+};
+el("copy").onclick = async () => {
+  if (!fallbackUntil || unix() >= fallbackUntil) return clearFallback();
+  try {
+    await navigator.clipboard.writeText(el("command").value);
+    feedback("已复制，需自行发到 "+config.ac+"。");
+  } catch {
+    el("command").select();
+    feedback("请长按指令手动复制。");
+  }
+};
+setInterval(()=>{
+  if (el("panel").hidden || document.hidden) return;
+  if (selectedPlace() && unix()-forecastAt >= 900 && !forecastRequest) refreshWeather();
+  if (fallbackUntil && unix() >= fallbackUntil) clearFallback();
+  if (pending && unix()-pending.at >= 20) {
+    feedback("暂未收到设备确认，请检查上报时间和状态。",true);
+    pending = null;
+  }
+  render();
+},1000);
+document.addEventListener("visibilitychange",()=>{
+  if (document.hidden) clearTimeout(timer);
+  else refresh();
+});
+window.addEventListener("storage",event=>{
+  if ((event.key===storageKey || event.key===null) && config && saved) {
+    config = null;
+    saved = false;
+    resetState();
+    changeView(true);
+    display("setupMsg","其他页面已更改本机配置，请重新确认。");
+  }
+});
+config = readStored();
+saved = !!config;
+changeView(!config);
+if (config) refresh();
+</script>
+</body>
+</html>
