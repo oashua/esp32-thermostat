@@ -416,6 +416,7 @@ const errors = {
 };
 let config = null, lastState = null, lastAt = 0, lastEventAt = 0, offline = false, dirty = false, target = 26;
 let epoch = 0, timer, reading = null, sending = false, locating = false, pending = null;
+let lastSensor = null, sensorJob = null, stateError = "", sensorError = "", stateChecked = false;
 let fixId = 0, fallbackUntil = 0;
 const validUid = value => typeof value === "string" && /^[0-9a-f]{32}$/i.test(value);
 const validTopic = value => typeof value === "string" && /^[a-z0-9]{1,59}$/i.test(value);
@@ -497,6 +498,8 @@ function changeView(setup,tab="controlTab") {
   setupJob = null;
   topicJob?.abort();
   topicJob = null;
+  sensorJob?.abort();
+  sensorJob = null;
   el("reloadTopics").disabled = false;
   setupBusy(false);
   fixId++;
@@ -543,7 +546,9 @@ function changeView(setup,tab="controlTab") {
   }
 }
 function resetState() {
-  lastState = pending = gpsPlace = null;
+  lastState = lastSensor = pending = gpsPlace = null;
+  stateError = sensorError = "";
+  stateChecked = false;
   topics = [];
   topicsAt = 0;
   display("topicsNotice","");
@@ -568,12 +573,12 @@ function readStored() {
   } catch {}
   return null;
 }
-async function api(c, message, controller, list=false) {
+async function api(c, message, controller, {list=false,topic=c.stat,num=1}={}) {
   const writing = message !== undefined;
-  const args = {uid:c.uid, type:1, topic:writing ? c.ac : c.stat};
+  const args = {uid:c.uid, type:1, topic:writing ? c.ac : topic};
   const url = list ? "https://apis.bemfa.com/vb/api/v2/allTopic?"+new URLSearchParams({openID:c.uid,type:1}) :
     writing ? endpoint+"postJsonMsg" :
-    endpoint+"getmsg?"+new URLSearchParams({...args, num:12});
+    endpoint+"getmsg?"+new URLSearchParams({...args,num});
   const options = {signal:controller.signal, cache:"no-store", credentials:"omit",
                    redirect:"error", referrerPolicy:"no-referrer"};
   if (writing) {
@@ -600,8 +605,10 @@ async function api(c, message, controller, list=false) {
   }
   if (writing) return;
   if (body.data == null) return [];
-  if (!Array.isArray(body.data)) throw new Error("状态主题返回格式异常。");
-  return body.data;
+  // allTopic 实际可能返回 data.data，旧版接口直接返回 data 数组。
+  const rows = Array.isArray(body.data) ? body.data : body.data.data;
+  if (!Array.isArray(rows)) throw new Error(list ? "主题列表返回格式异常。" : "消息返回格式异常。");
+  return rows;
 }
 
 function timestamp(row,m) {
@@ -629,23 +636,34 @@ function parseRows(rows) {
   }
   return messages.sort((a,b)=>b.ts-a.ts);
 }
+function recordSensor(sample) {
+  if (sample?.sensor && sample.id===config?.sensor && sample.ts>0 && sample.ts<=unix()+60 &&
+      sample.ts >= (lastSensor?.ts || 0)) lastSensor = sample;
+}
+// 只在温湿度读数比设备状态更新时采用它，旧读数不能掩盖新故障或离线事件。
+function measurement() {
+  const room = lastSensor;
+  const useRoom = room && room.ts > lastAt && (!offline || room.ts > lastEventAt);
+  const at = useRoom ? room.ts : lastAt;
+  return {env:useRoom ? room.sensor : lastState?.env, at, fromTopic:!!useRoom,
+    fresh:currentStamp(at) && (!!useRoom || !offline)};
+}
 function render() {
   const th = lastState?.thermostat, w = lastState?.weather;
   const age = unix() - lastAt;
   const live = !!lastState && !offline && currentStamp(lastAt);
-  const room = sensorTopic();
-  const fallback = !live && !offline && room?.sensor && currentStamp(room.ts);
-  const env = fallback ? room.sensor : lastState?.env;
-  display("insideLabel",fallback ? "温湿度主题 · "+topicTime(room.ts) : live || !lastState ? "室内 · SHT40" : "室内 · 上次读数");
-  el("status").dataset.state = live ? "live" : offline ? "off" : "wait";
-  display("status", offline ? "设备离线" : !lastState ? "暂无状态" : live ? "设备在线" : "状态已过期");
-  display("updated",lastAt ? topicTime(lastAt)+" 上报" : "");
+  const {env,at,fromTopic,fresh} = measurement();
+  const sensorOnly = fromTopic && fresh && !live;
+  display("insideLabel",at && !fresh ? "室内 · 上次读数" : fromTopic ? "室内 · 温湿度主题" : "室内 · SHT40");
+  el("status").dataset.state = live || sensorOnly ? "live" : offline ? "off" : "wait";
+  display("status",live ? "设备在线" : sensorOnly ? "传感器在线" : offline ? "设备离线" : at ? "上报已过期" : "暂无状态");
+  display("updated",at ? topicTime(at)+" 上报" : "");
   display("temp",env?.ok ? value(env.temp_c) : "--");
   display("humidity","湿度 "+(env?.ok ? value(env.humidity,0) : "--")+"%");
   const phase = phaseNames[th?.phase] || "等待设备上报";
   const wait = Math.max(0, (Number(th?.wait_s)||0) - Math.max(0,age));
   const power = th?.enabled ? (modeNames[th.mode] || "已开机") : "已关机";
-  display("phase", !th ? "等待设备上报" : (live ? "" : "上次 · ") +
+  display("phase", !th ? "等待温控状态" : (live ? "" : "上次 · ") +
     (th.closed_loop ? phase : "手动 · "+power) + (live && wait ? " "+wait+" 秒" : ""));
   display("device", th ? (th.closed_loop ? "闭环已开启" : "闭环已关闭") +
     " · 目标 "+value(th.target_c)+"°C · "+(th.enabled ? "红外 "+power+" "+value(th.ir_temp_c,0)+"°C" : "空调已关机") : "");
@@ -653,6 +671,9 @@ function render() {
   display("weather", w?.located ? "设备参考 · "+(seasons[w.season] || "季节待定") +
     (w.fresh ? " · 室外 "+value(w.outdoor_c)+"°C" : " · 气温待更新") : "设备等待天气");
   display("filtered",th?.closed_loop ? "滤波 "+value(th.filtered_c)+"°C" : "");
+  display("notice",stateError || (!fresh && sensorError) || (sensorOnly ? "" :
+    !at ? (config?.sensor ? "等待温湿度和温控状态上报。" : "暂无温控状态，请在连接设置中绑定温湿度主题。") :
+    live && !env?.ok ? "当前测温失败，请检查 SHT40。" : ""));
   renderEquipment();
   controls();
 }
@@ -671,8 +692,6 @@ function accept(rows) {
     offline = event.m === "offline";
     lastEventAt = event.ts;
   }
-  display("notice",!lastState ? "还没有状态记录，请确认设备已联网并核对状态主题。" :
-    !lastState.env.ok ? "当前测温失败，请检查 SHT40。" : "");
   if (pending) {
     const p = pending;
     const ack = data.find(({m,ts})=>m.type==="result" && m.id===p.id && ts>=p.at);
@@ -697,20 +716,57 @@ function schedule(ms) {
   clearTimeout(timer);
   if (!document.hidden && !el("panel").hidden && config) timer = setTimeout(refresh,ms);
 }
+// num=1 读取最新值。云端可能没有历史记录，不能依赖多条查询获取当前温湿度。
+async function refreshSensor() {
+  if (!config?.sensor || sensorJob || document.hidden || el("panel").hidden) return;
+  const job = sensorJob = new AbortController();
+  const topic = config.sensor;
+  try {
+    const rows = await api(config,undefined,job,{topic});
+    if (sensorJob!==job) return;
+    sensorError = "";
+    for (const row of rows) recordSensor(normalizeTopic({...row,topic}));
+    render();
+  } catch (err) {
+    if (sensorJob===job) {
+      sensorError = "温湿度查询失败。"+err.message;
+      render();
+    }
+  } finally {
+    if (sensorJob===job) sensorJob = null;
+  }
+}
+async function readStatus(c,job,history) {
+  const latest = await api(c,undefined,job);
+  // 状态和回执共用主题。首次遇到回执或正在等待确认时，再尝试补查历史。
+  if (history && (pending || !latest.some(row=>decodeMessage(row.msg)?.type==="state"))) {
+    try {
+      return [...latest,...await api(c,undefined,job,{num:12})];
+    } catch {
+      // 历史查询失败仍可使用已读到的最新消息。
+    }
+  }
+  return latest;
+}
 async function refresh() {
   if (!config || reading || el("panel").hidden || document.hidden) return;
   clearTimeout(timer);
   const current = epoch;
   if (unix()-topicsAt>=45) refreshTopics();
+  refreshSensor();
   reading = new AbortController();
   el("refresh").disabled = true;
   try {
-    const rows = await api(config,undefined,reading);
-    if (current === epoch) accept(rows);
+    const rows = await readStatus(config,reading,!!pending || !stateChecked);
+    if (current === epoch) {
+      stateChecked = true;
+      stateError = "";
+      accept(rows);
+    }
   } catch (err) {
     if (current === epoch) {
-      if (topics.some(t=>t.id===config.stat && t.state)) accept([]);
-      display("notice", "历史记录刷新失败。"+err.message);
+      stateError = "温控状态查询失败。"+err.message;
+      accept([]);
     }
   } finally {
     if (current === epoch) {
@@ -733,9 +789,9 @@ function normalizeTopic(row) {
     id.endsWith("004") || kind==="sensor" ? "sensor" : "";
   let sensor = null;
   if (typeof msg==="string") {
-    const match = msg.match(/^#(-?\d+(?:\.\d+)?)#(\d+(?:\.\d+)?)(?:#|$)/);
-    if (match && Number(match[2])<=100)
-      sensor = {temp_c:Number(match[1]),humidity:Number(match[2]),ok:true};
+    const match = msg.match(/^#(-?\d+(?:\.\d+)?)(?:#(\d+(?:\.\d+)?))?#?$/);
+    if (match && Number.isFinite(Number(match[1])) && (!match[2] || Number(match[2])<=100))
+      sensor = {temp_c:Number(match[1]),humidity:match[2] ? Number(match[2]) : null,ok:true};
   }
   const online = [true,1,"1","true"].includes(row.online) ? true :
     [false,0,"0","false"].includes(row.online) ? false : null;
@@ -745,7 +801,7 @@ function normalizeTopic(row) {
     state:role==="stat" && (msg?.type==="state" || msg==="offline" || msg==="online") ? msg : null};
 }
 async function getTopics(uid, controller) {
-  const rows = await api({uid},undefined,controller,true);
+  const rows = await api({uid},undefined,controller,{list:true});
   return rows.filter(row=>validTopic(row?.topic)).map(normalizeTopic);
 }
 function topicSetup(list) {
@@ -817,7 +873,7 @@ async function connect(discoverOnly) {
       el("topics").open = true;
       return display("setupMsg","请选择不同的控制和状态主题，温湿度主题可留空。");
     }
-    const rows = await api(c,undefined,job);
+    const rows = await readStatus(c,job,true);
     if (job!==setupJob) return;
     if (config?.uid===uid && config.ac===c.ac && config.place) c.place = config.place;
     const list = choices;
@@ -834,9 +890,12 @@ async function connect(discoverOnly) {
     if (list?.length) {
       topics = list;
       topicsAt = unix();
+      recordSensor(topics.find(t=>t.id===config.sensor));
     }
+    stateChecked = true;
     changeView(false);
     accept(rows);
+    if (!measurement().fresh) refreshSensor();
     if (!topics.length) refreshTopics();
     if (warning) feedback(warning,true);
     schedule(15000);
@@ -864,7 +923,6 @@ function topicTime(ts) {
     date.toLocaleTimeString("zh-CN",{hour12:false});
 }
 const currentStamp = ts=>ts>0 && Math.abs(unix()-ts)<=60;
-const sensorTopic = ()=>topics.find(t=>t.id===config?.sensor);
 function deviceRow(title,detail,badge,tone="") {
   const row = document.createElement("div");
   row.className = "topicRow";
@@ -882,8 +940,8 @@ function deviceRow(title,detail,badge,tone="") {
 function renderEquipment() {
   if (!config || el("panel").hidden) return;
   const fresh = currentStamp(lastAt) && !offline;
-  const state = lastState, env = state?.env;
-  const ac = topics.find(t=>t.id===config.ac), room = sensorTopic();
+  const state = lastState;
+  const ac = topics.find(t=>t.id===config.ac);
   const info = [];
   if (state?.fw) info.push("固件 "+state.fw);
   if (Number.isFinite(state?.rssi)) info.push("Wi-Fi "+state.rssi+" dBm");
@@ -892,18 +950,17 @@ function renderEquipment() {
   const rows = el("topicRows");
   const status = offline ? "已离线" : fresh ? "在线" : state ? "上报过期" : "等待上报";
   const subscribed = currentStamp(topicsAt) ? ac?.online : null;
-  const sensorFresh = !fresh && !offline && room?.sensor && currentStamp(room.ts);
-  const reading = sensorFresh ? room.sensor : env;
+  const {env:reading,at,fromTopic,fresh:sensorFresh} = measurement();
   const measured = reading?.ok && Number.isFinite(reading.temp_c);
   const sensorInfo = measured ? value(reading.temp_c)+"°C · "+value(reading.humidity,0)+"% RH" :
-    env ? "连续读取失败 "+(env.fail_streak||0)+" 次" : "等待测量";
+    reading ? "连续读取失败 "+(reading.fail_streak||0)+" 次" : "等待测量";
   rows.replaceChildren(
     deviceRow("ESP32 温控器",config.stat+" · "+topicTime(lastAt),status,fresh?"ok":"warn"),
     deviceRow(ac?.name || "空调控制",config.ac+" · MQTT 订阅",
       subscribed===true ? "有订阅" : subscribed===false ? "无订阅" : "未知",
       subscribed===true?"ok":subscribed===false?"warn":""),
-    deviceRow("温湿度传感器",(config.sensor||"SHT40")+" · "+sensorInfo,
-      sensorFresh?"主题读数":!fresh?"暂无新值":measured?"正常":"异常",sensorFresh || (fresh && measured)?"ok":"warn")
+    deviceRow("温湿度传感器",(fromTopic ? config.sensor : "SHT40")+" · "+sensorInfo+(at ? " · "+topicTime(at) : ""),
+      !sensorFresh?"暂无新值":!measured?"异常":fromTopic?"主题读数":"正常",sensorFresh && measured?"ok":"warn")
   );
 }
 function renderOtherTopics() {
@@ -925,7 +982,8 @@ async function refreshTopics() {
     if (topicJob!==job) return;
     topics = list;
     topicsAt = unix();
-    if (![config.ac,config.stat].every(id=>topics.some(t=>t.id===id)))
+    recordSensor(topics.find(t=>t.id===config.sensor));
+    if (![config.ac,config.stat,config.sensor].filter(Boolean).every(id=>topics.some(t=>t.id===id)))
       display("topicsNotice","部分绑定主题不在当前列表中，请到连接设置重新选择。");
     const stat = topics.find(t=>t.id===config.stat);
     renderOtherTopics();
