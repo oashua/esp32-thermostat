@@ -88,6 +88,24 @@ select{padding:10px 8px}
 #phase{font-size:18px;font-weight:650;overflow-wrap:anywhere}
 .line{border-top:1px solid #ffffff30;margin-top:14px;padding-top:12px}
 #weather,#device{margin-top:4px;overflow-wrap:anywhere}
+.setpoints{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid #ffffff30}
+.setpoints div{flex:1;min-width:0}
+.setpoints strong{display:block;font-size:20px;line-height:1.4;font-weight:600;font-variant-numeric:tabular-nums}
+#acSet{color:#b6f3cd}
+#showHistory{background:#ffffff18;color:#fafffa;font-size:13px;padding:6px 10px}
+#overview #source{font-size:12px;margin-top:5px}
+#history{padding:16px 18px}
+#historyInfo{margin:5px 0 12px}
+#entries{list-style:none;margin:0;padding:0}
+#entries li{padding:13px 0 13px 15px;border-top:1px solid #e4ebe6;position:relative}
+#entries li:before{content:"";position:absolute;left:0;top:21px;background:#198368;width:7px;height:7px;border-radius:50%}
+#entries li[data-mode=heat]:before{background:#db8645}
+#entries li[data-mode=cool]:before{background:#3882b8}
+#entries li[data-mode=off]:before{background:#92a69e}
+#entries time{color:#547467;font-size:12px;font-variant-numeric:tabular-nums}
+#entries p{margin-top:4px}
+#historyFoot{font-size:12px;margin-top:10px}
+@media(max-width:355px){.setpoints{gap:4px}.setpoints strong{font-size:17px}#showHistory{padding:5px}}
 #refresh:disabled svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 #notice,#feedback{font-size:14px;margin:8px 5px;overflow-wrap:anywhere}
@@ -237,7 +255,7 @@ a{color:inherit;text-underline-offset:2px}
         <label>温湿度（可选）<input id="sensorTopic" value="room004" spellcheck="false" autocapitalize="none"></label>
       </div>
     </details>
-    <label class="remember"><input id="remember" type="checkbox" checked>在本机记住密钥、主题和手动地点</label>
+    <label class="remember"><input id="remember" type="checkbox" checked>在本机保存密钥、主题、地点和调温记录</label>
     <p>仅限可信的私人设备。密钥以明文保存在本地，同源页面也能读取。查询状态和发送指令时，密钥通过 HTTPS 发往巴法云。</p>
     <div id="setupMsg" role="alert" class="error"></div>
     <button id="connect" class="primary" style="margin-top:15px">验证并连接</button>
@@ -257,6 +275,12 @@ a{color:inherit;text-underline-offset:2px}
     <div class="reading"><span id="temp">--</span><sup>°C</sup><div id="inside"><small id="insideLabel">室内 · SHT40</small><span id="humidity">湿度 --%</span></div></div>
     <div id="phase">等待设备上报</div>
     <p id="device"></p>
+    <div class="setpoints">
+      <div><small>目标室温</small><strong id="roomSet">--</strong></div>
+      <div><small>空调设定</small><strong id="acSet">--</strong></div>
+      <button id="showHistory" aria-controls="history">调温记录 ›</button>
+    </div>
+    <p id="source"></p>
     <div class="line row" id="deviceWeather" hidden><small id="weather"></small><small id="filtered"></small></div>
   </section>
   <div id="notice" role="status"></div>
@@ -269,7 +293,7 @@ a{color:inherit;text-underline-offset:2px}
     <button id="editAddress" aria-label="修改天气地址">修改</button>
   </section>
   <section id="controls">
-    <div class="row"><h2>目标室温</h2><button id="apply" disabled>发送新目标</button></div>
+    <div class="row"><h2>调整目标室温</h2><button id="apply" disabled>发送新目标</button></div>
     <div class="dial">
       <button id="minus" aria-label="降低半度">−</button>
       <output id="target" aria-live="polite">26.0<sup>°C</sup></output>
@@ -290,6 +314,12 @@ a{color:inherit;text-underline-offset:2px}
     <input id="command" readonly spellcheck="false">
     <button id="copy">复制指令</button>
   </section>
+  <section id="history" hidden>
+    <div class="row"><h2>调温记录</h2><button class="plain" id="backControl">返回控温</button></div>
+    <p id="historyInfo"></p>
+    <ol id="entries"></ol>
+    <p id="historyFoot"></p>
+  </section>
   <section id="equipment" tabindex="-1">
     <div class="row"><h2>远程设备</h2><button class="plain" id="reloadTopics">刷新设备</button></div>
     <p id="equipmentInfo"></p>
@@ -309,6 +339,10 @@ a{color:inherit;text-underline-offset:2px}
     <button id="controlTab" aria-controls="controls">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13.5V5a3 3 0 1 1 6 0v8.5a5 5 0 1 1-6 0ZM12 10v7m6-12h2m-2 4h1"/><circle cx="12" cy="17.5" r="1.5" fill="currentColor"/></svg>
       控温
+    </button>
+    <button id="historyTab" aria-controls="history">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l4 2"/></svg>
+      记录
     </button>
     <button id="deviceTab" aria-controls="equipment">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="11" rx="3"/><path d="M6 12h12m-2-4h2M8 18l-1 2m5-2v3m4-3 1 2"/></svg>
@@ -407,7 +441,7 @@ const phaseNames = {
 const modeNames = {cool:"制冷", heat:"制热", auto:"空调自动", off:"关机"};
 const seasons = {spring:"春季",summer:"夏季",autumn:"秋季",winter:"冬季"};
 const errors = {
-  min_off:"停机未满 5 分钟，请稍后再开启。", turn_off_first:"请先关机，等待 5 分钟再切换模式。",
+  min_off:"当前固件仍有停机等待，请稍后再开启。", turn_off_first:"请先关机再切换模式。",
   wait_ntp:"设备正在校时，请稍后重新定位。", stale_location:"定位已过期，请检查手机时间并重新定位。",
   preboot_location:"设备已重启，请重新定位。", duplicate_location:"这次定位已经使用，请重新获取。",
   loop_unavailable:"设备未启用传感器或红外。", weather_unavailable:"设备天气任务不可用。",
@@ -442,8 +476,8 @@ function controls() {
   el("query").disabled = el("useGps").disabled = locating;
   el("stop").disabled = sending;
   el("settings").disabled = el("settingsTab").disabled = sending;
-  el("deviceTab").disabled = locating;
-  for (const button of document.querySelectorAll("[data-mode]")) button.disabled = sending || locating;
+  el("deviceTab").disabled = el("historyTab").disabled = el("showHistory").disabled = locating;
+  for (const button of document.querySelectorAll("button[data-mode]")) button.disabled = sending || locating;
   const active = lastState?.thermostat?.closed_loop;
   const source = config?.place ? "按此地址" : "定位并";
   display("locateLabel", locating ? "正在获取手机位置…" : source+(active ? "更新控温" : "开启自动控温"));
@@ -466,7 +500,10 @@ function adjust(amount) {
 // 控温与设备共用状态和轮询，切换时保留尚未发送的目标温度。
 function selectTab(tab) {
   el("address").hidden = el("controls").hidden = tab !== "controlTab";
-  el("equipment").hidden = tab !== "deviceTab";
+  el("history").hidden = tab !== "historyTab";
+  el("showHistory").hidden = tab === "historyTab";
+  el("equipment").hidden = standalone ? tab !== "deviceTab" : tab === "historyTab";
+  if (tab === "historyTab") renderHistory();
   for (const item of el("appBar").querySelectorAll("button")) {
     if (item.id === tab) item.setAttribute("aria-current","page");
     else item.removeAttribute("aria-current");
@@ -480,6 +517,10 @@ function openPanel(tab) {
     refresh();
   } else selectTab(tab);
 }
+el("showHistory").onclick = ()=>selectTab("historyTab");
+el("backControl").onclick = ()=>selectTab("controlTab");
+el("historyTab").onclick = ()=>openPanel("historyTab");
+if (!standalone) el("status").onclick = ()=>{if (!el("history").hidden) selectTab("controlTab")};
 if (standalone) {
   el("appBar").before(el("feedback"));
   el("controlTab").onclick = ()=>openPanel("controlTab");
@@ -523,7 +564,7 @@ function changeView(setup,tab="controlTab") {
     el("appBar").hidden = !config;
     el("feedback").hidden = setup;
     selectTab(setup ? "settingsTab" : tab);
-  }
+  } else if (!setup) selectTab("controlTab");
   el("connect").disabled = false;
   display("setupMsg","");
   if (setup) {
@@ -547,6 +588,8 @@ function changeView(setup,tab="controlTab") {
 }
 function resetState() {
   lastState = lastSensor = pending = gpsPlace = null;
+  airReport = null;
+  historyError = false;
   stateError = sensorError = "";
   stateChecked = false;
   topics = [];
@@ -611,6 +654,130 @@ async function api(c, message, controller, {list=false,topic=c.stat,num=1}={}) {
   return rows;
 }
 
+// s1 与 telemetry.h 对应，数组温度单位为 0.1°C，红外设定为整度。
+const modeKeys = ["off","cool","heat","auto"];
+const tenth = n=>Number.isFinite(n) ? n/10 : null;
+let airReport = null, historyError = false;
+function expandState(m) {
+  if (m?.type!=="s1") return m;
+  if (![m.d,m.c,m.w,m.e].every(Array.isArray)) return null;
+  const [uptime,rssi,room,humidity,fail_streak] = m.d;
+  const [target,closed_loop,phase,wait_s,filtered,mode,ir] = m.c;
+  const [located,season,out,age_s] = m.w;
+  if (!Number.isInteger(mode) || !modeKeys[mode] || !Number.isInteger(target) || target<160 || target>300 ||
+      (mode && (!Number.isInteger(ir) || ir<16 || ir>30))) return null;
+  return {type:"state",ts:m.ts,fw:m.fw,uptime,rssi,events:m.e,
+    env:{temp_c:tenth(room),ok:Number.isFinite(room),humidity,fail_streak},
+    thermostat:{target_c:tenth(target),closed_loop,phase,wait_s,filtered_c:tenth(filtered),
+      mode:modeKeys[mode],enabled:mode!==0,ir_temp_c:mode ? ir : null},
+    weather:{located,season,outdoor_c:tenth(out),fresh:Number.isFinite(out),age_s}};
+}
+function validRecord(e) {
+  if (!Array.isArray(e) || e.length!==7) return false;
+  const [ts,seq,room,target,mode,ir,reason] = e;
+  return Number.isInteger(ts) && ts>=1700000000 && ts<=unix()+60 && Number.isInteger(seq) &&
+    (room===null || Number.isInteger(room)) && (target===null || (Number.isInteger(target) && target>=160 && target<=300)) &&
+    Number.isInteger(mode) && !!modeKeys[mode] && Number.isInteger(ir) &&
+    (mode===0 ? ir===0 : ir>=16 && ir<=30) && typeof reason==="string" && /^[a-z_]{1,24}$/.test(reason);
+}
+const records = c=>Array.isArray(c?.log) ? c.log.filter(validRecord).slice(0,100) : [];
+const sameDevice = (a,b)=>a && b && ["uid","ac","stat","sensor"].every(k=>a[k]===b[k]);
+function addRecords(rows) {
+  if (!config || !rows.length) return;
+  const log = records(config);
+  let changed = false;
+  for (const e of rows.filter(validRecord)) {
+    if (log.some(r=>r[0]===e[0] && r[1]===e[1])) continue;
+    const prev = log[0];
+    if (e[1]===-1 && prev && (e[0]<=prev[0] ||
+        (prev[4]===e[4] && prev[5]===e[5] && (e[3]===null || prev[3]===e[3])))) continue;
+    log.push(e);
+    log.sort((a,b)=>b[0]-a[0] || b[1]-a[1]);
+    changed = true;
+  }
+  if (!changed) return;
+  config.log = log.slice(0,100);
+  if (saved) {
+    try {
+      const stored = readStored();
+      if (sameDevice(stored,config)) {
+        stored.log = config.log;
+        localStorage.setItem(storageKey,JSON.stringify(stored));
+      }
+    } catch {historyError = true}
+  }
+  if (!el("history").hidden) renderHistory();
+}
+function acMessage(msg) {
+  if (msg==="off") return {mode:0,ir:0};
+  const match = typeof msg==="string" && msg.match(/^on#([123])#(\d{2})(?:\.0+)?$/);
+  if (!match || +match[2]<16 || +match[2]>30) return null;
+  return {mode:[0,3,1,2][+match[1]],ir:+match[2]};
+}
+function currentOutput() {
+  const th = lastState?.thermostat;
+  if (th && (!airReport || lastAt>=airReport.at-2)) {
+    const mode = th.enabled ? modeKeys.indexOf(th.mode) : 0;
+    return {mode,ir:mode ? th.ir_temp_c : 0,at:lastAt,target:th.target_c,device:true};
+  }
+  return airReport;
+}
+function recordTopics() {
+  recordSensor(topics.find(t=>t.id===config.sensor));
+  const report = topics.find(t=>t.id===config.ac);
+  if (report?.ac && report.ts>0 && report.ts<=unix()+60 && report.ts>=(airReport?.at||0))
+    airReport = {...report.ac,at:report.ts};
+}
+function observeOutput() {
+  const o = currentOutput();
+  if (!o || !currentStamp(o.at) || offline || (o.device && lastState.events)) return;
+  const m = measurement();
+  // 旧固件的控制主题也会收到手机命令。只记与采样同步的状态变化，不能当作红外发码回执。
+  const paired = Math.abs(m.at-o.at)<=2 && m.env?.ok;
+  if (!o.device && !paired) return;
+  addRecords([[o.at,-1,paired ? Math.round(m.env.temp_c*10) : null,
+    o.device ? Math.round(o.target*10) : null,o.mode,o.ir,o.device ? "state" : "topic"]]);
+}
+const reasonNames = {manual:"手动操作",repeat:"重发指令",test:"红外测试",target:"修改目标",loop:"启用或更新闭环",
+  cooling:"自动制冷",heating:"自动制热",idle:"达到目标",season_hold:"季节限制",sensor_fault:"传感器故障",
+  temp_out_of_range:"室温越界",state:"状态变化",topic:"空调主题快照"};
+function renderHistory() {
+  const log = records(config);
+  display("historyInfo",log.length ? "最近 "+log.length+" 条 · 由新到旧" : "暂无记录。收到设备动作或空调主题变化后会出现在这里。");
+  const rows = log.map(([ts,seq,room,target,mode,ir,reason])=>{
+    const li = document.createElement("li"), head = document.createElement("div");
+    li.dataset.mode = modeKeys[mode];
+    head.className = "row";
+    const title = document.createElement("strong"), time = document.createElement("time");
+    title.textContent = (mode ? modeNames[modeKeys[mode]]+" "+ir+"°C" : "关机")+" · "+
+      (Object.hasOwn(reasonNames,reason) ? reasonNames[reason] : "温控调整");
+    time.textContent = topicTime(ts);
+    head.append(title,time);
+    const note = document.createElement("p");
+    note.textContent = (room===null ? "室温未知" : "室温 "+value(tenth(room))+"°C")+" · "+
+      (target===null ? "目标未上报" : "目标 "+value(tenth(target))+"°C")+(seq>=0 ? " · 已发红外" : "");
+    li.append(head,note);
+    return li;
+  });
+  el("entries").replaceChildren(...rows);
+  display("historyFoot",(saved && !historyError ? "本机保留最近 100 条。" : "记录仅在本次页面有效。")+
+    "主题快照是网页观察到的状态，时间为上报时间。新版固件会轮换补传最近 16 次红外动作。");
+}
+function renderOutput() {
+  const o = currentOutput();
+  const fresh = o && !offline && currentStamp(o.at);
+  const target = fresh && Number.isFinite(o.target) ? o.target : null;
+  display("roomSet",target===null ? "未上报" : value(target)+"°C");
+  display("acSet",!o ? "--" : !fresh ? "已过期" : !o.mode ? "已关机" :
+    Number.isFinite(o.ir) ? o.ir+"°C" : "--");
+  const delta = target!==null && o.mode && Number.isFinite(o.ir) ? o.ir-target : null;
+  const gap = delta===null ? "" : delta===0 ? " · 与目标一致" :
+    " · 比目标"+(delta>0 ? "高" : "低")+value(Math.abs(delta))+"°C";
+  display("source",!o ? "等待空调设定上报" : (fresh ? "" : "上次 · ")+
+    (o.device ? "温控器上报" : "空调主题")+" · "+(modeNames[modeKeys[o.mode]] || "未知")+
+    (!fresh && o.mode && Number.isFinite(o.ir) ? " "+o.ir+"°C" : "")+gap+" · "+topicTime(o.at));
+  if (!lastState && fresh) display("phase",o.mode ? modeNames[modeKeys[o.mode]]+"设定" : "关机状态");
+}
 function timestamp(row,m) {
   let ts = Number(row.unix) || Number(m?.ts);
   if (ts>1e12) ts = Math.floor(ts/1000);
@@ -624,7 +791,7 @@ function decodeMessage(m) {
     if (!m.startsWith("{") && !m.startsWith('"')) break;
     try { m = JSON.parse(m) } catch {break}
   }
-  return m;
+  return expandState(m);
 }
 function parseRows(rows) {
   const messages = [];
@@ -665,8 +832,8 @@ function render() {
   const power = th?.enabled ? (modeNames[th.mode] || "已开机") : "已关机";
   display("phase", !th ? "等待温控状态" : (live ? "" : "上次 · ") +
     (th.closed_loop ? phase : "手动 · "+power) + (live && wait ? " "+wait+" 秒" : ""));
-  display("device", th ? (th.closed_loop ? "闭环已开启" : "闭环已关闭") +
-    " · 目标 "+value(th.target_c)+"°C · "+(th.enabled ? "红外 "+power+" "+value(th.ir_temp_c,0)+"°C" : "空调已关机") : "");
+  display("device", th ? (th.closed_loop ? "闭环已开启" : "闭环已关闭") : "");
+  renderOutput();
   el("deviceWeather").hidden = !th?.closed_loop;
   display("weather", w?.located ? "设备参考 · "+(seasons[w.season] || "季节待定") +
     (w.fresh ? " · 室外 "+value(w.outdoor_c)+"°C" : " · 气温待更新") : "设备等待天气");
@@ -680,6 +847,7 @@ function render() {
 function accept(rows) {
   const entry = topics.find(t=>t.id===config.stat);
   const data = parseRows(entry?.state ? [...rows,{msg:entry.state,unix:entry.ts}] : rows);
+  addRecords(data.flatMap(({m})=>m.type==="state" && Array.isArray(m.events) ? m.events : []));
   const state = data.find(({m})=>m.type === "state" && m.env && m.thermostat);
   const event = data.find(({m})=>m === "offline" || m === "online" || m === state?.m);
   if (state && state.ts >= lastAt) {
@@ -692,6 +860,7 @@ function accept(rows) {
     offline = event.m === "offline";
     lastEventAt = event.ts;
   }
+  observeOutput();
   if (pending) {
     const p = pending;
     const ack = data.find(({m,ts})=>m.type==="result" && m.id===p.id && ts>=p.at);
@@ -726,6 +895,7 @@ async function refreshSensor() {
     if (sensorJob!==job) return;
     sensorError = "";
     for (const row of rows) recordSensor(normalizeTopic({...row,topic}));
+    observeOutput();
     render();
   } catch (err) {
     if (sensorJob===job) {
@@ -752,7 +922,7 @@ async function refresh() {
   if (!config || reading || el("panel").hidden || document.hidden) return;
   clearTimeout(timer);
   const current = epoch;
-  if (unix()-topicsAt>=45) refreshTopics();
+  if (!currentStamp(lastAt) || unix()-topicsAt>=45) refreshTopics();
   refreshSensor();
   reading = new AbortController();
   el("refresh").disabled = true;
@@ -795,7 +965,7 @@ function normalizeTopic(row) {
   }
   const online = [true,1,"1","true"].includes(row.online) ? true :
     [false,0,"0","false"].includes(row.online) ? false : null;
-  return {id,role,sensor,online,ts:timestamp(row,msg),
+  return {id,role,sensor,online,ts:timestamp(row,msg),ac:acMessage(msg),
     name: typeof row.name==="string" ? row.name.slice(0,60) : "",
     // 不保留其他设备的原始消息或控制指令。
     state:role==="stat" && (msg?.type==="state" || msg==="offline" || msg==="online") ? msg : null};
@@ -876,6 +1046,7 @@ async function connect(discoverOnly) {
     const rows = await readStatus(c,job,true);
     if (job!==setupJob) return;
     if (config?.uid===uid && config.ac===c.ac && config.place) c.place = config.place;
+    if (sameDevice(config,c)) c.log = records(config);
     const list = choices;
     let warning = "";
     try {
@@ -890,7 +1061,7 @@ async function connect(discoverOnly) {
     if (list?.length) {
       topics = list;
       topicsAt = unix();
-      recordSensor(topics.find(t=>t.id===config.sensor));
+      recordTopics();
     }
     stateChecked = true;
     changeView(false);
@@ -982,13 +1153,13 @@ async function refreshTopics() {
     if (topicJob!==job) return;
     topics = list;
     topicsAt = unix();
-    recordSensor(topics.find(t=>t.id===config.sensor));
+    recordTopics();
     if (![config.ac,config.stat,config.sensor].filter(Boolean).every(id=>topics.some(t=>t.id===id)))
       display("topicsNotice","部分绑定主题不在当前列表中，请到连接设置重新选择。");
     const stat = topics.find(t=>t.id===config.stat);
     renderOtherTopics();
-    if (stat?.state && stat.ts>lastAt) accept([]);
-    else render();
+    if (stat?.state && stat.ts>=lastAt) accept([]);
+    else {observeOutput();render()}
   } catch {
     if (topicJob===job) {
       topics = [];
@@ -1013,7 +1184,7 @@ el("reveal").onclick = () => {
 el("settings").onclick = () => changeView(true);
 el("cancel").onclick = () => {changeView(false); refresh()};
 el("forget").onclick = () => {
-  if (!confirm("清除本机保存的密钥、主题和天气地点？这不会关闭空调。")) return;
+  if (!confirm("清除本机保存的密钥、主题、地点和调温记录？这不会关闭空调。")) return;
   let failed = false;
   try {localStorage.removeItem(storageKey)} catch {failed = true}
   config = null;
@@ -1062,7 +1233,7 @@ async function send(kind, text="") {
 }
 el("apply").onclick = () => send("target");
 el("stop").onclick = () => send("off");
-for (const b of document.querySelectorAll("[data-mode]")) {
+for (const b of document.querySelectorAll("button[data-mode]")) {
   b.onclick = () => {
     const mode = b.dataset.mode;
     send({1:"auto",2:"cool",3:"heat"}[mode],"on#"+mode+"#"+target.toFixed(1));
@@ -1298,6 +1469,12 @@ document.addEventListener("visibilitychange",()=>{
 });
 window.addEventListener("storage",event=>{
   if ((event.key===storageKey || event.key===null) && config && saved) {
+    const updated = readStored();
+    if (sameDevice(config,updated) && JSON.stringify(config.place)===JSON.stringify(updated.place)) {
+      config.log = records(updated);
+      if (!el("history").hidden) renderHistory();
+      return;
+    }
     config = null;
     saved = false;
     resetState();
