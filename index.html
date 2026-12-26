@@ -293,7 +293,7 @@ a{color:inherit;text-underline-offset:2px}
     <button id="editAddress" aria-label="修改天气地址">修改</button>
   </section>
   <section id="controls">
-    <div class="row"><h2>调整目标室温</h2><button id="apply" disabled>发送新目标</button></div>
+    <div class="row"><h2>目标室温 16–25°C</h2><button id="apply" disabled>发送新目标</button></div>
     <div class="dial">
       <button id="minus" aria-label="降低半度">−</button>
       <output id="target" aria-live="polite">20.0<sup>°C</sup></output>
@@ -436,7 +436,7 @@ const phaseNames = {
   wait_location:"等待手机定位", wait_weather:"等待当地气温",
   season_hold:"季节限制 · 待机", outdoor_hold:"室外气温限制 · 待机",
   min_on:"等待最短运行时间", min_off:"等待最短停机时间",
-  reverse_wait:"等待冷热换向", cooling:"正在制冷", heating:"正在制热"
+  reverse_wait:"等待冷热换向", cooling:"正在制冷", heating:"正在制热", heat_trim:"制热保温"
 };
 const modeNames = {cool:"制冷", heat:"制热", auto:"空调自动", off:"关机"};
 const seasons = {spring:"春季",summer:"夏季",autumn:"秋季",winter:"冬季"};
@@ -445,10 +445,11 @@ const errors = {
   wait_ntp:"设备正在校时，请稍后重新定位。", stale_location:"定位已过期，请检查手机时间并重新定位。",
   preboot_location:"设备已重启，请重新定位。", duplicate_location:"这次定位已经使用，请重新获取。",
   loop_unavailable:"设备未启用传感器或红外。", weather_unavailable:"设备天气任务不可用。",
-  rate_limited:"指令太频繁，请稍后再试。", temp_out_of_range:"目标温度需在 16 到 30°C 之间。",
+  rate_limited:"指令太频繁，请稍后再试。", temp_out_of_range:"目标温度需在 16 到 25°C 之间。",
   bad_loop_command:"请检查设备的闭环固件版本。", unknown_cmd:"设备不支持该指令。"
 };
 const DEFAULT_TARGET_C = Number(el("target").firstChild.nodeValue);
+const MAX_TARGET_C = 25;
 let config = null, lastState = null, lastAt = 0, lastEventAt = 0, offline = false, dirty = false, target = DEFAULT_TARGET_C;
 let epoch = 0, timer, reading = null, sending = false, locating = false, pending = null;
 let lastSensor = null, sensorJob = null, stateError = "", sensorError = "", stateChecked = false;
@@ -470,7 +471,7 @@ function feedback(text, failed=false) {
 function controls() {
   el("target").firstChild.nodeValue = target.toFixed(1);
   el("minus").disabled = target <= 16 || sending;
-  el("plus").disabled = target >= 30 || sending;
+  el("plus").disabled = target >= MAX_TARGET_C || sending;
   el("apply").disabled = sending || locating || !dirty;
   el("locate").disabled = sending || locating;
   el("editAddress").disabled = sending || locating;
@@ -494,7 +495,7 @@ function adjust(amount) {
   fixId++;
   locating = false;
   clearFallback();
-  target = Math.max(16, Math.min(30, target + amount));
+  target = Math.max(16, Math.min(MAX_TARGET_C, target + amount));
   dirty = target !== lastState?.thermostat?.target_c;
   controls();
 }
@@ -655,11 +656,24 @@ async function api(c, message, controller, {list=false,topic=c.stat,num=1}={}) {
   return rows;
 }
 
-// s1 与 telemetry.h 对应，数组温度单位为 0.1°C，红外设定为整度。
+// s1/s2 与 telemetry.h 对应，数组温度单位为 0.1°C，红外设定为整度。
+const stateCodes = ["manual","idle","wait_sensor","sensor_fault","temp_out_of_range",
+  "wait_location","wait_weather","season_hold","outdoor_hold","reverse_wait",
+  "cooling","heating","heat_trim","target","loop","repeat","test"];
+const seasonCodes = ["unknown","spring","summer","autumn","winter"];
 const modeKeys = ["off","cool","heat","auto"];
 const tenth = n=>Number.isFinite(n) ? n/10 : null;
 let airReport = null, historyError = false;
 function expandState(m) {
+  if (Array.isArray(m?.s2)) {
+    if (m.s2.length!==16) return null;
+    const [ts,uptime,rssi,room,rh,fail,target,loop,phase,wait,filtered,mode,ir,season,out,age] = m.s2;
+    const e = m.e;
+    m = {type:"s1",fw:m.fw,ts,d:[uptime,rssi,room,rh,fail],
+      c:[target,!!loop,stateCodes[phase]||"unknown",wait,filtered,mode,ir],
+      w:[season>=0,seasonCodes[season]||"unknown",out,age],
+      e:Array.isArray(e) && e.length===7 ? [[...e.slice(0,6),stateCodes[e[6]]||"unknown"]] : []};
+  }
   if (m?.type!=="s1") return m;
   if (![m.d,m.c,m.w,m.e].every(Array.isArray)) return null;
   const [uptime,rssi,room,humidity,fail_streak] = m.d;
@@ -740,7 +754,7 @@ function observeOutput() {
     o.device ? Math.round(o.target*10) : null,o.mode,o.ir,o.device ? "state" : "topic"]]);
 }
 const reasonNames = {manual:"手动操作",repeat:"重发指令",test:"红外测试",target:"修改目标",loop:"启用或更新闭环",
-  cooling:"自动制冷",heating:"自动制热",idle:"达到目标",season_hold:"季节限制",sensor_fault:"传感器故障",
+  cooling:"自动制冷",heating:"自动制热",heat_trim:"制热保温",idle:"达到目标",season_hold:"季节限制",sensor_fault:"传感器故障",
   temp_out_of_range:"室温越界",state:"状态变化",topic:"空调主题快照"};
 function renderHistory() {
   const log = records(config);
@@ -855,7 +869,7 @@ function accept(rows) {
     lastState = state.m;
     lastAt = state.ts;
     const t = lastState.thermostat.target_c;
-    if (!dirty && Number.isFinite(t) && t>=16 && t<=30) target = t;
+    if (!dirty && Number.isFinite(t) && t>=16 && t<=30) target = Math.min(MAX_TARGET_C,t);
   }
   if (event && event.ts >= lastAt && event.ts >= lastEventAt) {
     offline = event.m === "offline";
