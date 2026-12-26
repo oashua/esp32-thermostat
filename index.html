@@ -296,7 +296,7 @@ a{color:inherit;text-underline-offset:2px}
     <div class="row"><h2>调整目标室温</h2><button id="apply" disabled>发送新目标</button></div>
     <div class="dial">
       <button id="minus" aria-label="降低半度">−</button>
-      <output id="target" aria-live="polite">26.0<sup>°C</sup></output>
+      <output id="target" aria-live="polite">20.0<sup>°C</sup></output>
       <button id="plus" aria-label="提高半度">+</button>
     </div>
     <button id="locate" class="primary"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg><span id="locateLabel">定位并开启自动控温</span></button>
@@ -448,7 +448,8 @@ const errors = {
   rate_limited:"指令太频繁，请稍后再试。", temp_out_of_range:"目标温度需在 16 到 30°C 之间。",
   bad_loop_command:"请检查设备的闭环固件版本。", unknown_cmd:"设备不支持该指令。"
 };
-let config = null, lastState = null, lastAt = 0, lastEventAt = 0, offline = false, dirty = false, target = 26;
+const DEFAULT_TARGET_C = Number(el("target").firstChild.nodeValue);
+let config = null, lastState = null, lastAt = 0, lastEventAt = 0, offline = false, dirty = false, target = DEFAULT_TARGET_C;
 let epoch = 0, timer, reading = null, sending = false, locating = false, pending = null;
 let lastSensor = null, sensorJob = null, stateError = "", sensorError = "", stateChecked = false;
 let fixId = 0, fallbackUntil = 0;
@@ -600,7 +601,7 @@ function resetState() {
   el("otherRows").replaceChildren();
   dirty = offline = false;
   lastAt = lastEventAt = 0;
-  target = 26;
+  target = DEFAULT_TARGET_C;
   display("notice","");
   feedback("");
   render();
